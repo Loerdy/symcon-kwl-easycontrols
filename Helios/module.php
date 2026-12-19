@@ -701,7 +701,10 @@ class HELIOS extends IPSModule
     {
         $DebugActive = $this->ReadPropertyBoolean('debug');
 
-        preg_match('|.*\D(\d\d?)\D.*|', $file, $matchxmlnr);
+        $matchxmlnr = array();
+        if (is_string($file)) {
+            preg_match('|.*\D(\d\d?)\D.*|', $file, $matchxmlnr);
+        }
         if (is_array($matchxmlnr) && array_key_exists('1', $matchxmlnr)) {
             $refererURL = $this->Map_XMLnr_RefererURL((int)$matchxmlnr[1]);
 
@@ -1017,7 +1020,10 @@ class HELIOS extends IPSModule
 
         $postData = $vID . '=' . $value;
         $xml = $this->Map_ID_to_File($vID);
-        preg_match('|(\d+)|', $xml, $matchXMLnr);
+        $matchXMLnr = array();
+        if (is_string($xml)) {
+            preg_match('|(\d+)|', $xml, $matchXMLnr);
+        }
         if (is_array($matchXMLnr) && !array_key_exists('1', $matchXMLnr)) {
             $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0027 // ' . $this->Translate('Passed vID could not be assigned to an XML file') . ' // vID = ' . $vID, 0, KL_ERROR);
             return false;
@@ -2353,7 +2359,8 @@ class HELIOS extends IPSModule
         for ($i = 128; $i <= 135; $i++) {
             $featureState = $this->FeatureCheck('v00' . $i);
             if ($featureState === true) {
-                $sensorText = @urldecode($this->Map_ID_to_VA_DataAll('v0' . $textid));
+                $sensorText = $this->Map_ID_to_VA_DataAll('v0' . $textid);
+                $sensorText = is_string($sensorText) ? urldecode($sensorText) : '';
                 $this->Variable_Register('SensorCO2_' . $sid, $this->Translate('CO2 sensor') . ' (' . $sensorText . ')', 'HELIOS.CO2VOC.ppm', '', 1, false);
             } elseif ($featureState === false) {
                 $this->Variable_Unregister('SensorCO2_' . $sid);
@@ -2368,7 +2375,8 @@ class HELIOS extends IPSModule
         for ($i = 111; $i <= 118; $i++) {
             $featureState = $this->FeatureCheck('v00' . $i);
             if ($featureState === true) {
-                $sensorText = @urldecode($this->Map_ID_to_VA_DataAll('v0' . $textid));
+                $sensorText = $this->Map_ID_to_VA_DataAll('v0' . $textid);
+                $sensorText = is_string($sensorText) ? urldecode($sensorText) : '';
                 $this->Variable_Register('SensorHumidityRH_' . $sid, $this->Translate('Humidity sensor') . ' (' . $sensorText . ')', 'HELIOS.RelativeHumidity', '', 1, false);
                 $this->Variable_Register('SensorHumidityTC_' . $sid, $this->Translate('Humidity sensor') . ' (' . $sensorText . ')', 'HELIOS.Temperature.Indoor', '', 2, false);
             } elseif ($featureState === false) {
@@ -2385,7 +2393,8 @@ class HELIOS extends IPSModule
         for ($i = 136; $i <= 143; $i++) {
             $featureState = $this->FeatureCheck('v00' . $i);
             if ($featureState === true) {
-                $sensorText = @urldecode($this->Map_ID_to_VA_DataAll('v0' . $textid));
+                $sensorText = $this->Map_ID_to_VA_DataAll('v0' . $textid);
+                $sensorText = is_string($sensorText) ? urldecode($sensorText) : '';
                 $this->Variable_Register('SensorVOC_' . $sid, $this->Translate('VOC sensor') . ' (' . $sensorText . ')', 'HELIOS.CO2VOC.ppm', '', 1, false);
             } elseif ($featureState === false) {
                 $this->Variable_Unregister('SensorVOC_' . $sid);
@@ -2914,7 +2923,8 @@ class HELIOS extends IPSModule
         if ($this->GetBuffer($vID_value) === '1') {
             $resultAR = array();
 
-            $dataTEXT = @urldecode($this->Map_ID_to_VA_DataAll($vID_text));
+            $dataTEXT = $this->Map_ID_to_VA_DataAll($vID_text);
+            $dataTEXT = is_string($dataTEXT) ? urldecode($dataTEXT) : '';
             if ($dataTEXT !== false) {
                 $resultAR['Description'] = $dataTEXT;
             }
@@ -3321,7 +3331,8 @@ class HELIOS extends IPSModule
         $resultAR = array();
 
         if ($this->GetBuffer($vID1) === '1') {
-            $dataTEXT = @urldecode($this->Map_ID_to_VA_DataAll($vID3));
+            $dataTEXT = $this->Map_ID_to_VA_DataAll($vID3);
+            $dataTEXT = is_string($dataTEXT) ? urldecode($dataTEXT) : '';
             if ($dataTEXT !== false) {
                 $resultAR['Description'] = $dataTEXT;
             }
@@ -4927,7 +4938,8 @@ class HELIOS extends IPSModule
         if ($this->GetBuffer($vID1) === '1') {
             $resultAR = array();
 
-            $dataTEXT = @urldecode($this->Map_ID_to_VA_DataAll($vID2));
+            $dataTEXT = $this->Map_ID_to_VA_DataAll($vID2);
+            $dataTEXT = is_string($dataTEXT) ? urldecode($dataTEXT) : '';
             if ($dataTEXT !== false) {
                 $resultAR['Description'] = $dataTEXT;
             }
