@@ -830,9 +830,20 @@ class HELIOS extends IPSModule
             $dateFormatNEED = $this->System_DateFormat_Get();
         }
 
+        // Date format of the device could not be determined (error is reported by System_DateFormat_Get)
+        if ((is_string($dateFormatNEED) === false) || ($dateFormatNEED === '')) {
+            return false;
+        }
+
         $dateFormat = str_replace(array('dd', 'mm', 'yyyy'), array('d', 'm', 'Y'), $dateFormatNEED);
 
-        $dateOBJ = date_parse_from_format($dateFormat, $date);
+        $dateOBJ = date_parse_from_format($dateFormat, (string)$date);
+
+        // Date could not be parsed - date_parse_from_format returns false for the missing parts
+        if ((is_int($dateOBJ['month']) === false) || (is_int($dateOBJ['day']) === false) || (is_int($dateOBJ['year']) === false)) {
+            return false;
+        }
+
         return checkdate($dateOBJ['month'], $dateOBJ['day'], $dateOBJ['year']) === true;
     }
 
@@ -3552,7 +3563,7 @@ class HELIOS extends IPSModule
         }
 
         // Check date end
-        if ($this->DateFormat_Check($dateStart) === false) {
+        if ($this->DateFormat_Check($dateEnd) === false) {
             $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0023 // ' . $this->Translate('The entered date (end) is invalid or in the wrong format - valid format is ') . ' // ' . $this->Translate('Date entered') . ' = ' . $this->DataToString($dateEnd), 0, KL_ERROR);
             return false;
         }
