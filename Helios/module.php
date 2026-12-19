@@ -681,7 +681,7 @@ class HELIOS extends IPSModule
         }
 
         $baseURL = 'http://' . $host;
-        if (strpos('&', $requestData) !== false) {
+        if (strpos($requestData, '&') !== false) {
             $requestData = str_replace('&', $lang, $requestData);
         }
 
@@ -2764,7 +2764,7 @@ class HELIOS extends IPSModule
                 IPS_SetEventScheduleAction($eventID, 0, '0 - ' . $this->Translate('Off'), 0xEC5A1F, 'HELIOS_FanLevel_Set($_IPS["TARGET"], 0);');
             }
             IPS_SetEventScheduleAction($eventID, 1, '1 - ' . $this->Translate('Moisture protection'), 0x1BE2EB, 'HELIOS_FanLevel_Set($_IPS["TARGET"], 1);');
-            IPS_SetEventScheduleAction($eventID, 2, '2 - ' . $this->Translate('Reduced ventilation'), 0x198F775, 'HELIOS_FanLevel_Set($_IPS["TARGET"], 2);');
+            IPS_SetEventScheduleAction($eventID, 2, '2 - ' . $this->Translate('Reduced ventilation'), 0x98F775, 'HELIOS_FanLevel_Set($_IPS["TARGET"], 2);');
             IPS_SetEventScheduleAction($eventID, 3, '3 - ' . $this->Translate('Nominal ventilation'), 0x19CE0D, 'HELIOS_FanLevel_Set($_IPS["TARGET"], 3);');
             IPS_SetEventScheduleAction($eventID, 4, '4 - ' . $this->Translate('Intensive ventilation'), 0xE5C012, 'HELIOS_FanLevel_Set($_IPS["TARGET"], 4);');
             IPS_SetEventActive($eventID, false);
@@ -3727,7 +3727,7 @@ class HELIOS extends IPSModule
 
         // Check for valid parameters
         if (($fanlevel < $fanLevelMIN) || ($fanlevel > $fanLevelMAX) || ($duration > 180) || ($duration < 5)) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0018 // ' . $this->Translate('Invalid parameter value') . ' // ' . $this->Translate('Fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $fanLevelMIN . '-' . $fanLevelMAX . ' // ' . $this->Translate('Duration') . ' = ' . $duration . ' // ' . $this->Translate('Duration (min-max)') . ' = 5-80', 0, KL_ERROR);
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0018 // ' . $this->Translate('Invalid parameter value') . ' // ' . $this->Translate('Fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $fanLevelMIN . '-' . $fanLevelMAX . ' // ' . $this->Translate('Duration') . ' = ' . $duration . ' // ' . $this->Translate('Duration (min-max)') . ' = 5-180', 0, KL_ERROR);
             return false;
         }
 
