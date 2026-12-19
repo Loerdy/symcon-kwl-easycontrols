@@ -2906,12 +2906,13 @@ class HELIOS extends IPSModule
     {
         $vID = 'v00037';
 
-        if (($value >= 0) || ($value <= 2)) {
+        if (($value >= 0) && ($value <= 2)) {
             $result = $this->FunctionHelperSET($vID, $value);
             $this->SetValue_IfDifferent('CO2Control', $value);
             return $result;
         }
 
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0037 // ' . $this->Translate('Invalid parameter value') . ' // Value = ' . $value . ' // Value (min-max) = 0-2', 0, KL_ERROR);
         return false;
     }
 
@@ -3073,10 +3074,19 @@ class HELIOS extends IPSModule
 
     public function FanLevel_Set(int $fanlevel)
     {
+        // Limits not yet buffered (e.g. BasicInit failed at startup) - determine them now
+        if (($this->GetBuffer('FanLevelMIN') === '') || ($this->GetBuffer('FanLevelMAX') === '')) {
+            $this->FanLevel_Range_Determine();
+        }
+        if ($this->GetBuffer('FanLevelMAX') === '') {
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0038 // ' . $this->Translate('The largest permissible fan level could not be determined'), 0, KL_ERROR);
+            return false;
+        }
+
         $FanLevelMIN = (int)$this->GetBuffer('FanLevelMIN');
         $FanLevelMAX = (int)$this->GetBuffer('FanLevelMAX');
 
-        if (($fanlevel >= $FanLevelMIN) || ($fanlevel <= $FanLevelMAX)) {
+        if (($fanlevel >= $FanLevelMIN) && ($fanlevel <= $FanLevelMAX)) {
             $this->SetValue_IfDifferent('FanLevel', $fanlevel);
             $this->OperatingMode_Set('manu');
             IPS_Sleep(2000);
@@ -3092,10 +3102,19 @@ class HELIOS extends IPSModule
 
     public function FanLevel_SetForPeriod(int $fanlevel, int $minutes)
     {
+        // Limits not yet buffered (e.g. BasicInit failed at startup) - determine them now
+        if (($this->GetBuffer('FanLevelMIN') === '') || ($this->GetBuffer('FanLevelMAX') === '')) {
+            $this->FanLevel_Range_Determine();
+        }
+        if ($this->GetBuffer('FanLevelMAX') === '') {
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0038 // ' . $this->Translate('The largest permissible fan level could not be determined'), 0, KL_ERROR);
+            return false;
+        }
+
         $FanLevelMIN = (int)$this->GetBuffer('FanLevelMIN');
         $FanLevelMAX = (int)$this->GetBuffer('FanLevelMAX');
 
-        if (($fanlevel >= $FanLevelMIN) || ($fanlevel <= $FanLevelMAX)) {
+        if (($fanlevel >= $FanLevelMIN) && ($fanlevel <= $FanLevelMAX)) {
             $this->SetValue_IfDifferent('FanLevel', $fanlevel);
             $this->OperatingMode_Set('manu');
 
@@ -3162,10 +3181,11 @@ class HELIOS extends IPSModule
     {
         $vID = 'v01032';
 
-        if (($value >= 3) || ($value <= 12)) {
+        if (($value >= 3) && ($value <= 12)) {
             return $this->FunctionHelperSET($vID, $value);
         }
 
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0037 // ' . $this->Translate('Invalid parameter value') . ' // Value = ' . $value . ' // Value (min-max) = 3-12', 0, KL_ERROR);
         return false;
     }
 
@@ -3271,12 +3291,13 @@ class HELIOS extends IPSModule
     {
         $vID = 'v00033';
 
-        if (($value >= 0) || ($value <= 2)) {
+        if (($value >= 0) && ($value <= 2)) {
             $result = $this->FunctionHelperSET($vID, $value);
             $this->SetValue_IfDifferent('HumidityControl', $value);
             return $result;
         }
 
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0037 // ' . $this->Translate('Invalid parameter value') . ' // Value = ' . $value . ' // Value (min-max) = 0-2', 0, KL_ERROR);
         return false;
     }
 
@@ -4921,12 +4942,13 @@ class HELIOS extends IPSModule
     {
         $vID = 'v00040';
 
-        if (($value >= 0) || ($value <= 2)) {
+        if (($value >= 0) && ($value <= 2)) {
             $result = $this->FunctionHelperSET($vID, $value);
             $this->SetValue_IfDifferent('VOCControl', $value);
             return $result;
         }
 
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0037 // ' . $this->Translate('Invalid parameter value') . ' // Value = ' . $value . ' // Value (min-max) = 0-2', 0, KL_ERROR);
         return false;
     }
 
@@ -5013,7 +5035,7 @@ class HELIOS extends IPSModule
     {
         $vID = 'v00901';
 
-        if (($value >= 0) || ($value <= 5)) {
+        if (($value >= 0) && ($value <= 5)) {
 
             if ($value < 5) {
                 $weeklyplanEventID = @$this->GetIDForIdent('WeeklyPlan');
@@ -5031,6 +5053,7 @@ class HELIOS extends IPSModule
             return $result;
         }
 
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0037 // ' . $this->Translate('Invalid parameter value') . ' // Value = ' . $value . ' // Value (min-max) = 0-5', 0, KL_ERROR);
         return false;
     }
 }
