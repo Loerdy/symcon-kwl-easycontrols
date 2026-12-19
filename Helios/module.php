@@ -840,9 +840,19 @@ class HELIOS extends IPSModule
         $optAR = $this->Map_ID_to_OPT('v00930');
 
         if ($optAR !== false) {
+            // A list with only one option is delivered as a single value instead of a list
+            if (is_array($optAR) === false) {
+                $optAR = array($optAR);
+            }
+
             $optARint = array();
             foreach ($optAR as $optEntry) {
                 $optARint[] = (int)$optEntry;
+            }
+
+            if (count($optARint) === 0) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = v00930', 0, KL_ERROR);
+                return false;
             }
 
             $FanLevelMIN = $this->System_FanLevelMin_Get();
@@ -1486,16 +1496,32 @@ class HELIOS extends IPSModule
     {
         $DebugActive = $this->ReadPropertyBoolean('debug');
 
-        if (is_array($array) && array_key_exists('ID', $array)) {
-            $keyFound = @array_search($id, $array['ID'], true);
+        if (is_array($array) && array_key_exists('ID', $array) && array_key_exists('VA', $array)) {
+            // A file with only one entry delivers ID and VA as single values instead of lists
+            if (is_array($array['ID'])) {
+                $idAR = $array['ID'];
+                $vaAR = $array['VA'];
+            } else {
+                $idAR = array($array['ID']);
+                $vaAR = array($array['VA']);
+            }
 
-            if ($keyFound !== false) {
-                if (is_array($array) && array_key_exists('VA', $array)) {
+            $keyFound = array_search($id, $idAR, true);
+
+            if (($keyFound !== false) && is_array($vaAR) && array_key_exists($keyFound, $vaAR)) {
+                $value = $vaAR[$keyFound];
+
+                // An empty XML element is delivered as an empty array
+                if ($value === array()) {
+                    $value = '';
+                }
+
+                if (is_array($value) === false) {
                     if ($DebugActive === true) {
-                        $this->SendDebug(__FUNCTION__, 'ID = ' . $id . ' // VA = ' . $array['VA'][$keyFound], 0);
+                        $this->SendDebug(__FUNCTION__, 'ID = ' . $id . ' // VA = ' . $value, 0);
                     }
 
-                    return $array['VA'][$keyFound];
+                    return $value;
                 }
             }
         }

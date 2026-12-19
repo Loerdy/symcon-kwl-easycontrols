@@ -13,6 +13,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 ### Behoben
 
 - Leerer interner Datenspeicher (z. B. bei einer neuen Instanz, bevor die Anlage einmal erfolgreich abgefragt wurde) führt nicht mehr zu einem PHP-Fehler (`TypeError`). Betroffene Funktionen geben stattdessen einen Fehlerwert zurück; `HELIOS_AllData_Get` und `HELIOS_AllData_Combined_Get` mit `$live = false` fragen in diesem Fall wie vorgesehen live bei der Anlage ab.
+- Leere Werte in den Gerätedaten (z. B. ein Sensor ohne Bezeichnung), Gerätedateien mit nur einem Eintrag und eine Lüfterstufen-Auswahl mit nur einer Option führen nicht mehr zu einem PHP-Fehler (`TypeError`/`ValueError`). Ein leerer Wert wird als leerer Text behandelt.
 - `array_key_exists` wird nur noch auf Arrays aufgerufen. Unter PHP 8 führte ein Aufruf mit einem anderen Typ zu einem Fehler (Beitrag von Niels Thole, Pull Request #1).
 
 ## [1.0] - 2019-05-27
