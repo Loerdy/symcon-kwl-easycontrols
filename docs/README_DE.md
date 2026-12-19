@@ -277,6 +277,13 @@ Zurückgegeben wird ein Array mit "Description" (Beschreibung des Sensores aus e
 Abfrage aller Feuchte-Sensoren über eine Funktion. Zurückgegeben wird ein Array mit den Sensornummern 1 bis 8 und (sofern der jeweilige Sensor verbaut ist) die Beschreibung/Text, die aktuelle relative Feuchtigkeit und die aktuelle Temperatur in Grad Celsius.<br><br>
 
 ```php
+    HELIOS_Notification_Test(int $InstanceID);
+```
+Sendet eine Test-Benachrichtigung über die in der Modul-Instanz aktivierten Benachrichtigungskanäle (Push-Nachricht, E-Mail, eigenes Skript). Die Test-Benachrichtigung verwendet das Thema "Fehlermeldungen in der Anlage" und wird nur gesendet, wenn dieses Thema in der Modul-Instanz aktiviert ist. Die Funktion entspricht dem Button "Test-Benachrichtigung senden" in der Modul-Instanz.<br>
+Die Funktion gibt immer TRUE zurück, auch wenn keine Benachrichtigung gesendet wurde.<br>
+Hinweis: Eine Test-Benachrichtigung zählt wie eine gesendete Fehler-Benachrichtigung. Weitere Fehler-Benachrichtigungen (auch Test-Benachrichtigungen) werden erst wieder gesendet, nachdem die Anlage bei einer Datenaktualisierung 0 Fehler gemeldet hat.<br><br>
+
+```php
     HELIOS_OperatingMode_Get(int $InstanceID);
 ```
 Abfragen der aktuellen Betriebsart. Zurückgegeben wird ein Integer-Wert mit folgenden möglichen Werten:<br>
@@ -417,6 +424,12 @@ Auslesen der in easyControls eingestellten Sprache. Zurückgeben wird das Lände
     HELIOS_System_MACAddress_Get(int $InstanceID);
 ```
 Liest die MAC-Adresse der verbundenen Anlage aus. Zurückgegeben wird ein String im Format "XX:XX:XX:XX:XX:XX".<br><br>
+
+```php
+    HELIOS_System_Messages_DataExchange_Get(int $InstanceID);
+```
+Liest die Meldung zum Datenaustausch (z. B. Fehler beim Herunterladen einer Datei oder fehlende Internetverbindung) aus der verbundenen Anlage aus und gibt ein Array mit den Einträgen 1 bis 10 zurück.<br>
+Im Falle einer Meldung steht im zugehörigen Array-Eintrag nicht "", sondern die entsprechende Meldung. Kann der Wert nicht ausgelesen werden oder ist er ungültig, wird FALSE zurückgegeben.<br><br>
 
 ```php
     HELIOS_System_Messages_Error_Get(int $InstanceID);
@@ -599,6 +612,17 @@ Ist der angefragte Sensor nicht vorhanden, wird FALSE zurückgegeben.<br><br>
     HELIOS_Temperature_Sensors_All_Get(int $InstanceID);
 ```
 Abfrage aller Temperatur-Sensoren über eine Funktion. Zurückgegeben wird ein Array mit den Sensornummern 1 bis 7 und (sofern der jeweilige Sensor verbaut ist) die Beschreibung/Text und die aktuelle Temperatur in Grad Celsius.<br><br>
+
+```php
+    HELIOS_Timer_Control(int $InstanceID, string $TimerName, int $option);
+```
+Interne Funktion zur Steuerung der Timer der Modul-Instanz. Sie wird von den Timern selbst aufgerufen und ist nicht für die Verwendung in eigenen Skripten vorgesehen.<br>
+Gültige Werte für $TimerName sind "Update_BasicInfo", "Update_Data", "FanLevel_Period" und "GetAfterSet".<br>
+Gültige Integer-Werte für $option sind:<br>
+- 0 (Timer stoppen)<br>
+- 1 (Timer im vorgesehenen Intervall starten)<br>
+- 2 (die zum Timer gehörenden Funktionen sofort ausführen; bei "FanLevel_Period" wird dabei die Betriebsart der Anlage auf Automatisch gesetzt)<br>
+Gibt TRUE oder FALSE zurück.<br><br>
 
 ```php
     HELIOS_VOCControl_Get(int $InstanceID);

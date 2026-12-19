@@ -277,6 +277,13 @@ An array is returned with "Description" (description of the sensor from easyCont
 Query of all humidity sensors via one function. An array is returned with the sensor numbers 1 to 8 and (if the respective sensor is installed) the description/text, the current relative humidity and the current temperature in degrees Celsius.<br><br>
 
 ```php
+    HELIOS_Notification_Test(int $InstanceID);
+```
+Sends a test notification via the notification channels activated in the module instance (push notification, e-mail, own script). The test notification uses the topic "Error messages in the system" and is only sent if this topic is activated in the module instance. The function corresponds to the button "Send Test-Notification" in the module instance.<br>
+The function always returns TRUE, even if no notification was sent.<br>
+Note: A test notification counts as a sent error notification. Further error notifications (including test notifications) are only sent again after the device has reported 0 errors during a data update.<br><br>
+
+```php
     HELIOS_OperatingMode_Get(int $InstanceID);
 ```
 Query the current operating mode. An integer value is returned with the following possible values:<br>
@@ -417,6 +424,12 @@ Reads out the language set in easyControls. The country code is returned as a st
     HELIOS_System_MACAddress_Get(int $InstanceID);
 ```
 Reads the MAC address of the connected system. A string in the format "XX:XX:XX:XX:XX:XX" is returned.<br><br>
+
+```php
+    HELIOS_System_Messages_DataExchange_Get(int $InstanceID);
+```
+Reads the data exchange message (e.g. error when downloading a file or missing internet connection) from the connected device and returns an array with the entries 1 to 10.<br>
+In case of a message, the corresponding array entry does not contain "", but the corresponding message. If the value cannot be read or is invalid, FALSE is returned.<br><br>
 
 ```php
     HELIOS_System_Messages_Error_Get(int $InstanceID);
@@ -599,6 +612,17 @@ If the requested sensor is not available, FALSE is returned.<br><br>
     HELIOS_Temperature_Sensors_All_Get(int $InstanceID);
 ```
 Query of all temperature sensors via one function. An array is returned with the sensor numbers 1 to 7 and (if the respective sensor is installed) the description/text and the current temperature in degrees Celsius.<br><br>
+
+```php
+    HELIOS_Timer_Control(int $InstanceID, string $TimerName, int $option);
+```
+Internal function for controlling the timers of the module instance. It is called by the timers themselves and is not intended for use in your own scripts.<br>
+Valid values for $TimerName are "Update_BasicInfo", "Update_Data", "FanLevel_Period" and "GetAfterSet".<br>
+Valid integer values for $option are:<br>
+- 0 (stop timer)<br>
+- 1 (start timer in the intended interval)<br>
+- 2 (execute the functions belonging to the timer immediately; for "FanLevel_Period" this sets the operating mode of the device to automatic)<br>
+Returns TRUE or FALSE.<br><br>
 
 ```php
     HELIOS_VOCControl_Get(int $InstanceID);
