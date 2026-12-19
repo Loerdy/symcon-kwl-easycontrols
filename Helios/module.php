@@ -1628,7 +1628,7 @@ class HELIOS extends IPSModule
             $result = true;
         } else {
             $MediaID = @$this->GetIDForIdent('Device_Image');
-            if (@IPS_MediaExists($MediaID) === true) {
+            if (($MediaID > 0) && (@IPS_MediaExists($MediaID) === true)) {
                 $result = @IPS_DeleteMedia($MediaID, true);
             }
         }
@@ -2979,7 +2979,12 @@ class HELIOS extends IPSModule
 
         $imageURL = 'http://' . $host . '/images/g' . $orderNumber . '.png';
         $image_baseRAW = $this->curl_GET($imageURL);
-        $image_base64 = base64_encode($image_baseRAW);
+
+        // curl_GET returns false on connection errors - the error message follows below
+        $image_base64 = '';
+        if (is_string($image_baseRAW)) {
+            $image_base64 = base64_encode($image_baseRAW);
+        }
 
         if (@strlen($image_base64) > 1000) {
             if ($this->ReadPropertyBoolean('show_deviceimage') === true) {
