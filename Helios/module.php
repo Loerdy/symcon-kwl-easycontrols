@@ -877,7 +877,7 @@ class HELIOS extends IPSModule
      * FeatureCheck
      *
      * @param $id
-     * @return bool
+     * @return bool|null true = feature present, false = device reports feature as not present, NULL = unknown (query failed)
      */
     private function FeatureCheck($id)
     {
@@ -892,7 +892,16 @@ class HELIOS extends IPSModule
             $file = $this->Map_ID_to_File($id);
             $dataAR = $this->Data_Get_Werte($file);
             $result = $this->Map_ID_to_VA($dataAR, $id);
-            if (($result !== false) && ($result !== '-')) {
+
+            // Query failed - do not treat the feature as missing (existing variables must not be deleted)
+            if ($result === false) {
+                if ($this->ReadPropertyBoolean('debug') === true) {
+                    $this->SendDebug(__FUNCTION__, 'DEBUG // ID = ' . $id . ' // Feature unknown (query failed) - variable remains unchanged', 0);
+                }
+                return NULL;
+            }
+
+            if ($result !== '-') {
                 $this->SetBuffer($id, '1');
                 return true;
             }
@@ -2173,14 +2182,16 @@ class HELIOS extends IPSModule
 
         // variables for display information/states
         if ($this->ReadPropertyBoolean('show_devicecomponentinformation') === true) {
-            if ($this->Preheater_Status_Get() === true) {
+            $featureState = $this->Preheater_Status_Get();
+            if ($featureState === true) {
                 $this->Variable_Register('OperatingHoursPreheater', $this->Translate('Operating hours') . ' - ' . $this->Translate('Preheater'), 'HELIOS.OperatingHours', '', 1, false);
-            } else {
+            } elseif ($featureState === false) {
                 $this->Variable_Unregister('OperatingHoursPreheater');
             }
-            if ($this->Afterheater_Status_Get() === true) {
+            $featureState = $this->Afterheater_Status_Get();
+            if ($featureState === true) {
                 $this->Variable_Register('OperatingHoursAfterheater', $this->Translate('Operating hours') . ' - ' . $this->Translate('Afterheater'), 'HELIOS.OperatingHours', '', 1, false);
-            } else {
+            } elseif ($featureState === false) {
                 $this->Variable_Unregister('OperatingHoursAfterheater');
             }
             $this->Variable_Register('OperatingHoursExtractAirFan', $this->Translate('Operating hours') . ' - ' . $this->Translate('Extract fan'), 'HELIOS.OperatingHours', '', 1, false);
@@ -2253,10 +2264,11 @@ class HELIOS extends IPSModule
             $this->Variable_Unregister('SettingModbus');
             $this->Variable_Unregister('SettingSoftwareUpdateAutomatic');
         }
-        if ($this->FunctionHelperGET('v02152', __FUNCTION__) === '1') {
+        $featureState = $this->FunctionHelperGET('v02152', __FUNCTION__);
+        if ($featureState === '1') {
             $this->Variable_Register('HumidityControlInternal', $this->Translate('Humidity-Control (internal)'), 'HELIOS.HumidityControlInternal', '', 0, true);
             $this->Variable_Register('HumidityControlInternalExhaustAir', $this->Translate('Humidity-Control (internal - exhaust air)'), 'HELIOS.Intensity0100', '', 1, false);
-        } else {
+        } elseif ($featureState !== NULL) {
             $this->Variable_Unregister('HumidityControlInternal');
             $this->Variable_Unregister('HumidityControlInternalExhaustAir');
         }
@@ -2288,39 +2300,46 @@ class HELIOS extends IPSModule
         $this->Variable_Register('WeekProgram', $this->Translate('Week program'), 'HELIOS.WeekProgram', '', 1, true);
 
         // variables for temperature sensors
-        if ($this->FeatureCheck('v00104') === true) {
+        $featureState = $this->FeatureCheck('v00104');
+        if ($featureState === true) {
             $this->Variable_Register('TemperatureOutdoorAir', $this->Translate('Temperature (Outdoor air)'), 'HELIOS.Temperature.Outdoor', '', 2, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('TemperatureOutdoorAir');
         }
-        if ($this->FeatureCheck('v00105') === true) {
+        $featureState = $this->FeatureCheck('v00105');
+        if ($featureState === true) {
             $this->Variable_Register('TemperatureSupplyAir', $this->Translate('Temperature (Supply air)'), 'HELIOS.Temperature.Indoor', '', 2, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('TemperatureSupplyAir');
         }
-        if ($this->FeatureCheck('v00107') === true) {
+        $featureState = $this->FeatureCheck('v00107');
+        if ($featureState === true) {
             $this->Variable_Register('TemperatureExtractAir', $this->Translate('Temperature (Extract air)'), 'HELIOS.Temperature.Indoor', '', 2, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('TemperatureExtractAir');
         }
-        if ($this->FeatureCheck('v00106') === true) {
+        $featureState = $this->FeatureCheck('v00106');
+        if ($featureState === true) {
             $this->Variable_Register('TemperatureExhaustAir', $this->Translate('Temperature (Exhaust air)'), 'HELIOS.Temperature.Indoor', '', 2, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('TemperatureExhaustAir');
         }
-        if ($this->FeatureCheck('v00108') === true) {
+        $featureState = $this->FeatureCheck('v00108');
+        if ($featureState === true) {
             $this->Variable_Register('TemperatureDuctOutdoorAir', $this->Translate('Temperature (Outdoor air duct)'), 'HELIOS.Temperature.Outdoor', '', 2, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('TemperatureDuctOutdoorAir');
         }
-        if ($this->FeatureCheck('v00146') === true) {
+        $featureState = $this->FeatureCheck('v00146');
+        if ($featureState === true) {
             $this->Variable_Register('TemperatureDuctSupplyAir', $this->Translate('Temperature (Supply air duct)'), 'HELIOS.Temperature.Indoor', '', 2, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('TemperatureDuctSupplyAir');
         }
-        if ($this->FeatureCheck('v00110') === true) {
+        $featureState = $this->FeatureCheck('v00110');
+        if ($featureState === true) {
             $this->Variable_Register('TemperatureReturnWWRegister', $this->Translate('Temperature (Return WW-Register)'), 'HELIOS.Temperature.Indoor', '', 2, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('TemperatureReturnWWRegister');
         }
 
@@ -2328,10 +2347,11 @@ class HELIOS extends IPSModule
         $sid = 1;
         $textid = 1081;
         for ($i = 128; $i <= 135; $i++) {
-            if ($this->FeatureCheck('v00' . $i) === true) {
+            $featureState = $this->FeatureCheck('v00' . $i);
+            if ($featureState === true) {
                 $sensorText = @urldecode($this->Map_ID_to_VA_DataAll('v0' . $textid));
                 $this->Variable_Register('SensorCO2_' . $sid, $this->Translate('CO2 sensor') . ' (' . $sensorText . ')', 'HELIOS.CO2VOC.ppm', '', 1, false);
-            } else {
+            } elseif ($featureState === false) {
                 $this->Variable_Unregister('SensorCO2_' . $sid);
             }
             $sid++;
@@ -2342,11 +2362,12 @@ class HELIOS extends IPSModule
         $sid = 1;
         $textid = 1071;
         for ($i = 111; $i <= 118; $i++) {
-            if ($this->FeatureCheck('v00' . $i) === true) {
+            $featureState = $this->FeatureCheck('v00' . $i);
+            if ($featureState === true) {
                 $sensorText = @urldecode($this->Map_ID_to_VA_DataAll('v0' . $textid));
                 $this->Variable_Register('SensorHumidityRH_' . $sid, $this->Translate('Humidity sensor') . ' (' . $sensorText . ')', 'HELIOS.RelativeHumidity', '', 1, false);
                 $this->Variable_Register('SensorHumidityTC_' . $sid, $this->Translate('Humidity sensor') . ' (' . $sensorText . ')', 'HELIOS.Temperature.Indoor', '', 2, false);
-            } else {
+            } elseif ($featureState === false) {
                 $this->Variable_Unregister('SensorHumidityRH_' . $sid);
                 $this->Variable_Unregister('SensorHumidityTC_' . $sid);
             }
@@ -2358,10 +2379,11 @@ class HELIOS extends IPSModule
         $sid = 1;
         $textid = 1091;
         for ($i = 136; $i <= 143; $i++) {
-            if ($this->FeatureCheck('v00' . $i) === true) {
+            $featureState = $this->FeatureCheck('v00' . $i);
+            if ($featureState === true) {
                 $sensorText = @urldecode($this->Map_ID_to_VA_DataAll('v0' . $textid));
                 $this->Variable_Register('SensorVOC_' . $sid, $this->Translate('VOC sensor') . ' (' . $sensorText . ')', 'HELIOS.CO2VOC.ppm', '', 1, false);
-            } else {
+            } elseif ($featureState === false) {
                 $this->Variable_Unregister('SensorVOC_' . $sid);
             }
             $sid++;
@@ -2369,29 +2391,33 @@ class HELIOS extends IPSModule
         }
 
         // variables for other sensors
-        if ($this->FeatureCheck('v00348') === true) {
+        $featureState = $this->FeatureCheck('v00348');
+        if ($featureState === true) {
             $this->Variable_Register('FanSpeedSupplyAir', $this->Translate('Fan speed (supply air)'), 'HELIOS.FanSpeedRPM', '', 1, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('FanSpeedSupplyAir');
         }
-        if ($this->FeatureCheck('v00349') === true) {
+        $featureState = $this->FeatureCheck('v00349');
+        if ($featureState === true) {
             $this->Variable_Register('FanSpeedExtractAir', $this->Translate('Fan speed (extract air)'), 'HELIOS.FanSpeedRPM', '', 1, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('FanSpeedExtractAir');
         }
 
         // variables for pre/afterheater values
-        if ($this->Preheater_Status_Get() === true) {
+        $featureState = $this->Preheater_Status_Get();
+        if ($featureState === true) {
             $this->Variable_Register('PreheaterActualPower', $this->Translate('Preheater - Actual power'), 'HELIOS.PreAfterheater.Perc.Int', '', 1, false);
             $this->Variable_Register('PreheaterHeatOutputDelivered', $this->Translate('Preheater - Heat output delivered'), 'HELIOS.PreAfterheater.Perc.Float', '', 2, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('PreheaterActualPower');
             $this->Variable_Unregister('PreheaterHeatOutputDelivered');
         }
-        if ($this->Afterheater_Status_Get() === true) {
+        $featureState = $this->Afterheater_Status_Get();
+        if ($featureState === true) {
             $this->Variable_Register('AfterheaterActualPower', $this->Translate('Afterheater - Actual power'), 'HELIOS.PreAfterheater.Perc.Int', '', 1, false);
             $this->Variable_Register('AfterheaterHeatOutputDelivered', $this->Translate('Afterheater - Heat output delivered'), 'HELIOS.PreAfterheater.Perc.Float', '', 2, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('AfterheaterActualPower');
             $this->Variable_Unregister('AfterheaterHeatOutputDelivered');
         }
