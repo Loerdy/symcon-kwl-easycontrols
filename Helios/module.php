@@ -451,6 +451,10 @@ class HELIOS extends IPSModule
                 return false;
             }
 
+            // The login switched the handle to a POST request to the login page - restore the original GET request
+            curl_setopt($ch, CURLOPT_URL, $url);
+            curl_setopt($ch, CURLOPT_HTTPGET, true);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, array());
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
             curl_setopt($ch, CURLOPT_USERAGENT, CURLUSERAGENT);
             curl_setopt($ch, CURLOPT_FAILONERROR, true);
