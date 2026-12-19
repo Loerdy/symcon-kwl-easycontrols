@@ -105,6 +105,7 @@
             "Supply air fan": "Zuluftventilator",
             "CO2 sensor": "CO2-Fühler",
             "Humidity sensor": "Feuchte-Fühler",
+            "Humidity sensor temperature": "Feuchte-Fühler Temperatur",
             "VOC sensor": "VOC-Fühler",
             "Mapping failed": "Zuordnung fehlgeschlagen",
             "File": "Datei",

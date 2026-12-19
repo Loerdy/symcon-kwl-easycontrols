@@ -2391,7 +2391,7 @@ class HELIOS extends IPSModule
                 $sensorText = $this->Map_ID_to_VA_DataAll('v0' . $textid);
                 $sensorText = is_string($sensorText) ? urldecode($sensorText) : '';
                 $this->Variable_Register('SensorHumidityRH_' . $sid, $this->Translate('Humidity sensor') . ' (' . $sensorText . ')', 'HELIOS.RelativeHumidity', '', 1, false);
-                $this->Variable_Register('SensorHumidityTC_' . $sid, $this->Translate('Humidity sensor') . ' (' . $sensorText . ')', 'HELIOS.Temperature.Indoor', '', 2, false);
+                $this->Variable_Register('SensorHumidityTC_' . $sid, $this->Translate('Humidity sensor temperature') . ' (' . $sensorText . ')', 'HELIOS.Temperature.Indoor', '', 2, false);
             } elseif ($featureState === false) {
                 $this->Variable_Unregister('SensorHumidityRH_' . $sid);
                 $this->Variable_Unregister('SensorHumidityTC_' . $sid);

@@ -10,6 +10,10 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 
 - Befehlsreferenz in `docs/README_DE.md` und `docs/README_EN.md` um die bisher nicht dokumentierten Funktionen `HELIOS_Notification_Test`, `HELIOS_System_Messages_DataExchange_Get` und `HELIOS_Timer_Control` ergänzt.
 
+### Geändert
+
+- Die Temperaturvariable eines Feuchte-Fühlers heißt bei Neuanlage „Feuchte-Fühler Temperatur (Bezeichnung)“ und ist damit von der Feuchtevariable „Feuchte-Fühler (Bezeichnung)“ zu unterscheiden. Bestehende Variablen behalten ihren Namen.
+
 ### Behoben
 
 - Leerer interner Datenspeicher (z. B. bei einer neuen Instanz, bevor die Anlage einmal erfolgreich abgefragt wurde) führt nicht mehr zu einem PHP-Fehler (`TypeError`). Betroffene Funktionen geben stattdessen einen Fehlerwert zurück; `HELIOS_AllData_Get` und `HELIOS_AllData_Combined_Get` mit `$live = false` fragen in diesem Fall wie vorgesehen live bei der Anlage ab.
