@@ -4873,12 +4873,9 @@ class HELIOS extends IPSModule
         $resultAR = array();
 
         if ($this->ReadPropertyBoolean('show_devicecomponentinformation') === true) {
-            if ($this->GetBuffer('feature_preheater') !== '1') {
-                $resultAR['OperatingHoursPreheater'] = $this->System_OperatingHours_Preheater_Get();
-            }
-            if ($this->GetBuffer('feature_afterheater') !== '1') {
-                $resultAR['OperatingHoursAfterheater'] = $this->System_OperatingHours_Afterheater_Get();
-            }
+            // Both functions check themselves whether the heater is installed and return false otherwise
+            $resultAR['OperatingHoursPreheater'] = $this->System_OperatingHours_Preheater_Get();
+            $resultAR['OperatingHoursAfterheater'] = $this->System_OperatingHours_Afterheater_Get();
             $resultAR['OperatingHoursExtractAirFan'] = $this->System_OperatingHours_ExhaustAirFan_Get();
             $resultAR['OperatingHoursSupplyAirFan'] = $this->System_OperatingHours_SupplyAirFan_Get();
         }
