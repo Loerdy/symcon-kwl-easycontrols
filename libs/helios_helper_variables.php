@@ -224,7 +224,7 @@ trait HeliosHelperVariables
 
     protected function UnregisterReference($objectID)
     {
-        if (method_exists('IPSModule', 'UnregisterReference ') === true) {
+        if (method_exists('IPSModule', 'UnregisterReference') === true) {
             parent::UnregisterReference($objectID);
         }
     }
