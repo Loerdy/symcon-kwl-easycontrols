@@ -1969,7 +1969,7 @@ class HELIOS extends IPSModule
 
             case 'OperatingMode':
                 if (($value === 0) || ($value === 1)) {
-                    $this->OperatingMode_Set($value);
+                    $this->OperatingMode_Set((string)$value);
                 } elseif ($value === 2) {
                     $this->OperatingMode_Party_SetWithPresets();
                 } elseif ($value === 3) {
