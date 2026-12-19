@@ -18,6 +18,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 - Gerätebild: Eine fehlgeschlagene oder unerwartete Antwort der Anlage beim Abruf des Bildes und eine fehlende Bild-Mediendatei bei abgewählter Option „Bild des Gerätes anzeigen“ können das Übernehmen der Konfiguration nicht mehr mit einem PHP-Fehler abbrechen.
 - Nach einer abgelaufenen Anmeldung an der Anlage wird beim Abruf von Beschreibungs- und Auswahldateien sowie des Gerätebildes die angeforderte Datei geladen. Bisher wurde stattdessen ein zweites Mal das Gerätepasswort gesendet und der Inhalt der Anmeldeseite als Ergebnis verwendet.
 - `HELIOS_OperatingMode_Vacation_Set` prüft jetzt das Enddatum. Bisher wurde versehentlich zweimal das Startdatum geprüft, sodass ein ungültiges oder falsch formatiertes Enddatum an die Anlage gesendet wurde. Ein solches Enddatum wird jetzt mit Fehler 0x0023 abgelehnt, ohne Schreibzugriff.
+- Party-, Flüster- und Urlaubsbetrieb wurden mit Fehler 0x0020, 0x0017 bzw. 0x0025 („Die größte erlaubte Lüfterstufe konnte nicht ermittelt werden“) abgelehnt, wenn die größte Lüfterstufe nicht zwischengespeichert war, auch bei gültiger Lüfterstufe. Die ermittelte größte Lüfterstufe wird jetzt richtig ausgewertet.
 - `array_key_exists` wird nur noch auf Arrays aufgerufen. Unter PHP 8 führte ein Aufruf mit einem anderen Typ zu einem Fehler (Beitrag von Niels Thole, Pull Request #1).
 
 ## [1.0] - 2019-05-27

@@ -3431,11 +3431,11 @@ class HELIOS extends IPSModule
         $fanLevelMAX = $this->GetBuffer('FanLevelMAX');
         if ($fanLevelMAX === '') {
             $fanDataAR = $this->FanLevel_Range_Determine();
-            if (is_array($fanDataAR) && !array_key_exists('FanLevelMAX', $fanDataAR)) {
+            if ((is_array($fanDataAR) === false) || (array_key_exists('max', $fanDataAR) === false)) {
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0020 // ' . $this->Translate('The largest permissible fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($fanDataAR), 0, KL_ERROR);
                 return false;
             }
-            $fanLevelMAX = $fanDataAR['FanLevelMAX'];
+            $fanLevelMAX = $fanDataAR['max'];
         }
 
         // Check for valid parameters
@@ -3583,11 +3583,11 @@ class HELIOS extends IPSModule
         $fanLevelMAX = $this->GetBuffer('FanLevelMAX');
         if ($fanLevelMAX === '') {
             $fanDataAR = $this->FanLevel_Range_Determine();
-            if (is_array($fanDataAR) && !array_key_exists('FanLevelMAX', $fanDataAR)) {
+            if ((is_array($fanDataAR) === false) || (array_key_exists('max', $fanDataAR) === false)) {
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0025 // ' . $this->Translate('The largest permissible fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($fanDataAR), 0, KL_ERROR);
                 return false;
             }
-            $fanLevelMAX = $fanDataAR['FanLevelMAX'];
+            $fanLevelMAX = $fanDataAR['max'];
         }
 
         // Check for valid parameters
@@ -3695,11 +3695,11 @@ class HELIOS extends IPSModule
         $fanLevelMAX = $this->GetBuffer('FanLevelMAX');
         if ($fanLevelMAX === '') {
             $fanDataAR = $this->FanLevel_Range_Determine();
-            if (is_array($fanDataAR) && !array_key_exists('FanLevelMAX', $fanDataAR)) {
+            if ((is_array($fanDataAR) === false) || (array_key_exists('max', $fanDataAR) === false)) {
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0017 // ' . $this->Translate('The largest permissible fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($fanDataAR), 0, KL_ERROR);
                 return false;
             }
-            $fanLevelMAX = $fanDataAR['FanLevelMAX'];
+            $fanLevelMAX = $fanDataAR['max'];
         }
 
         // Check for valid parameters
