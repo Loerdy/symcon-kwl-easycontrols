@@ -1430,7 +1430,7 @@ class HELIOS extends IPSModule
         $DebugActive = $this->ReadPropertyBoolean('debug');
 
         $dataAR = $this->GetBufferX('MultiBuffer_KWLdataAR_combined');
-        if (@count($dataAR) > 0) {
+        if (is_array($dataAR) && (count($dataAR) > 0)) {
             $keyFound = @array_search($id, array_column($dataAR, 'ID'), true);
             if ($keyFound !== false) {
                 if (is_array($dataAR[$keyFound]) && array_key_exists('Text', $dataAR[$keyFound])) {
@@ -1454,7 +1454,7 @@ class HELIOS extends IPSModule
 
             $dataAR = $this->GetBufferX('MultiBuffer_KWLdataAR_combined');
 
-            if (@count($dataAR) > 0) {
+            if (is_array($dataAR) && (count($dataAR) > 0)) {
                 $keyFound = @array_search($id, array_column($dataAR, 'ID'), true);
                 if ($keyFound !== false) {
                     if (is_array($dataAR[$keyFound]) && array_key_exists('Text', $dataAR[$keyFound])) {
@@ -1511,7 +1511,7 @@ class HELIOS extends IPSModule
         $DebugActive = $this->ReadPropertyBoolean('debug');
 
         $AllDataAR = $this->AllData_Get(false);
-        if (@count($AllDataAR) > 0) {
+        if (is_array($AllDataAR) && (count($AllDataAR) > 0)) {
             $fileName = $this->Map_ID_to_File($id);
             foreach ($AllDataAR as $index => $AllDataARentry) {
                 if (is_array($AllDataARentry) && array_key_exists($fileName, $AllDataARentry)) {
@@ -1997,6 +1997,14 @@ class HELIOS extends IPSModule
     private function Search_DataAR($search, $searchindex)
     {
         $array = $this->GetBufferX('MultiBuffer_KWLdataAR_combined');
+
+        // Cache is empty (e.g. new instance before the first successful BasicInit)
+        if (is_array($array) === false) {
+            if ($this->ReadPropertyBoolean('debug') === true) {
+                $this->SendDebug(__FUNCTION__, 'DEBUG // MultiBuffer_KWLdataAR_combined = EMPTY // search = ' . $search, 0);
+            }
+            return false;
+        }
 
         $keyFound = @array_search($search, array_column($array, $searchindex), true);
 
@@ -2768,7 +2776,7 @@ class HELIOS extends IPSModule
     {
         if ($live === false) {
             $dataAR = $this->GetBufferX('MultiBuffer_DataListAll');
-            if (@count($dataAR) > 0) {
+            if (is_array($dataAR) && (count($dataAR) > 0)) {
                 return $dataAR;
             }
         }
@@ -2781,7 +2789,7 @@ class HELIOS extends IPSModule
     {
         if ($live === false) {
             $dataAR = $this->GetBufferX('MultiBuffer_KWLdataAR_combined');
-            if (@count($dataAR) > 0) {
+            if (is_array($dataAR) && (count($dataAR) > 0)) {
                 return $dataAR;
             }
         }
