@@ -318,8 +318,8 @@ class HELIOS extends IPSModule
     {
         $hex = ($dec === 0 ? '0' : '');
         while ($dec > 0) {
-            $hex = dechex($dec - floor($dec / 16) * 16) . $hex;
-            $dec = floor($dec / 16);
+            $hex = dechex($dec % 16) . $hex;
+            $dec = intdiv($dec, 16);
         }
 
         if (strlen($hex) < 6) {
