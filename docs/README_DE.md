@@ -666,8 +666,7 @@ Liest die System-Informationen zum Gerät von easyControls aus, gibt die Daten a
 
 <br><br>
 ## 7. Changelog
-Version 1.0:
-- Erster Release
+Siehe [CHANGELOG.md](../CHANGELOG.md).
 
 
 <br><br>

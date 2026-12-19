@@ -666,8 +666,7 @@ Reads the system information about the device from easyControls, returns the dat
 
 <br><br>
 ## 7. Changelog
-Version 1.0:
-- First Release
+See [CHANGELOG.md](../CHANGELOG.md) (German).
 
 
 <br><br>
