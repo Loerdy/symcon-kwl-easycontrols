@@ -1740,13 +1740,26 @@ class HELIOS extends IPSModule
      * Notification (generates the message and sends it via the selected channel/s)
      *
      * @param $topic
+     * @param $test
      * @return bool
      */
-    private function Notification($topic)
+    private function Notification($topic, $test = false)
     {
-        $notificationStatus = $this->Notification_Helper($topic);
-        if (($notificationStatus === 1) || ($notificationStatus === 9)) {
-            return false;
+        if ($test === true) {
+            // A test must neither depend on nor set the "already sent" lock of a real notification
+            if ($this->ReadPropertyBoolean('notif_sel_' . $topic) === false) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('Test notification not sent') . ' // ' . $this->Translate('Topic not selected') . ' - ' . $topic, 0);
+                return false;
+            }
+            if (($this->ReadPropertyBoolean('notif_pushmsg_active') === false) && ($this->ReadPropertyBoolean('notif_mail_active') === false) && ($this->ReadPropertyBoolean('notif_script_active') === false)) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('Test notification not sent') . ' // ' . $this->Translate('No notification channel active'), 0);
+                return false;
+            }
+        } else {
+            $notificationStatus = $this->Notification_Helper($topic);
+            if (($notificationStatus === 1) || ($notificationStatus === 9)) {
+                return false;
+            }
         }
 
         $host = $this->ReadPropertyString('deviceip');
@@ -1770,6 +1783,9 @@ class HELIOS extends IPSModule
             return false;
         }
 
+        if ($test === true) {
+            $notificationTitle = 'Helios easyControls // TEST';
+        }
 
         // Push message
         if ($this->ReadPropertyBoolean('notif_pushmsg_active') === true) {
@@ -1873,7 +1889,7 @@ class HELIOS extends IPSModule
      */
     public function Notification_Test()
     {
-        $this->Notification('errors');
+        $this->Notification('errors', true);
         return true;
     }
 

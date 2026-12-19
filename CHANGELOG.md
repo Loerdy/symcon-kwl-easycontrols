@@ -12,6 +12,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 
 ### Geändert
 
+- Die Test-Benachrichtigung (`HELIOS_Notification_Test`, Button „Test-Benachrichtigung senden“) hat jetzt den Titel „Helios easyControls // TEST“ und ist damit von einer echten Fehler-Benachrichtigung zu unterscheiden.
 - Die Temperaturvariable eines Feuchte-Fühlers heißt bei Neuanlage „Feuchte-Fühler Temperatur (Bezeichnung)“ und ist damit von der Feuchtevariable „Feuchte-Fühler (Bezeichnung)“ zu unterscheiden. Bestehende Variablen behalten ihren Namen.
 
 ### Behoben
@@ -27,6 +28,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 - Die Variablen „Betriebsstunden - Vorheizung“ und „Betriebsstunden - Nachheizung“ wurden nie aktualisiert, weil die Abfrage nur bei nicht vorhandenem Heizregister ausgeführt wurde. Sie werden jetzt bei vorhandenem Heizregister mit den übrigen Systemdaten aktualisiert.
 - Beim Übernehmen der Konfiguration werden die Referenzen der Instanz auf die SMTP-Instanz und das Benachrichtigungsskript jetzt zurückgesetzt. Bisher blieben nach einem Wechsel von SMTP-Instanz oder Skript die Referenzen auf die zuvor gewählten Objekte bestehen.
 - Der nächtliche Abgleich der Gerätedaten (Timer `Update_BasicInfo`) läuft jetzt jeden Tag um 03:17 Uhr. Bisher wurde der Abstand nur beim Übernehmen der Konfiguration berechnet, sodass der Abgleich danach in diesem festen Abstand und damit zu wechselnden Uhrzeiten lief.
+- Eine Test-Benachrichtigung sperrte bisher weitere Fehler-Benachrichtigungen, bis die Anlage bei einer Datenaktualisierung 0 Fehler meldete. Dadurch kam ein zweiter Test direkt danach nicht an, und ein echter Fehler kurz nach einem Test konnte unbemerkt bleiben. Die Test-Benachrichtigung setzt diese Sperre jetzt nicht mehr und wird auch nicht von ihr blockiert.
 - Die Fehlermeldung 0x0018 von `HELIOS_OperatingMode_Whisper_Set` nennt jetzt den tatsächlich geprüften Bereich für die Dauer (5-180 Minuten statt 5-80).
 - `array_key_exists` wird nur noch auf Arrays aufgerufen. Unter PHP 8 führte ein Aufruf mit einem anderen Typ zu einem Fehler (Beitrag von Niels Thole, Pull Request #1).
 

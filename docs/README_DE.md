@@ -279,9 +279,9 @@ Abfrage aller Feuchte-Sensoren über eine Funktion. Zurückgegeben wird ein Arra
 ```php
     HELIOS_Notification_Test(int $InstanceID);
 ```
-Sendet eine Test-Benachrichtigung über die in der Modul-Instanz aktivierten Benachrichtigungskanäle (Push-Nachricht, E-Mail, eigenes Skript). Die Test-Benachrichtigung verwendet das Thema "Fehlermeldungen in der Anlage" und wird nur gesendet, wenn dieses Thema in der Modul-Instanz aktiviert ist. Die Funktion entspricht dem Button "Test-Benachrichtigung senden" in der Modul-Instanz.<br>
+Sendet eine Test-Benachrichtigung über die in der Modul-Instanz aktivierten Benachrichtigungskanäle (Push-Nachricht, E-Mail, eigenes Skript). Die Test-Benachrichtigung verwendet das Thema "Fehlermeldungen in der Anlage" und wird nur gesendet, wenn dieses Thema in der Modul-Instanz aktiviert ist. Die Funktion entspricht dem Button "Test-Benachrichtigung senden" in der Modul-Instanz. Der Titel der Test-Benachrichtigung lautet "Helios easyControls // TEST", das Thema (`helios_topic` beim eigenen Skript) ist `errors`.<br>
 Die Funktion gibt immer TRUE zurück, auch wenn keine Benachrichtigung gesendet wurde.<br>
-Hinweis: Eine Test-Benachrichtigung zählt wie eine gesendete Fehler-Benachrichtigung. Weitere Fehler-Benachrichtigungen (auch Test-Benachrichtigungen) werden erst wieder gesendet, nachdem die Anlage bei einer Datenaktualisierung 0 Fehler gemeldet hat.<br><br>
+Eine Test-Benachrichtigung kann beliebig oft gesendet werden. Sie hat keinen Einfluss darauf, ob eine echte Fehler-Benachrichtigung gesendet wird.<br><br>
 
 ```php
     HELIOS_OperatingMode_Get(int $InstanceID);

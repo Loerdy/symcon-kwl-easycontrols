@@ -279,9 +279,9 @@ Query of all humidity sensors via one function. An array is returned with the se
 ```php
     HELIOS_Notification_Test(int $InstanceID);
 ```
-Sends a test notification via the notification channels activated in the module instance (push notification, e-mail, own script). The test notification uses the topic "Error messages in the system" and is only sent if this topic is activated in the module instance. The function corresponds to the button "Send Test-Notification" in the module instance.<br>
+Sends a test notification via the notification channels activated in the module instance (push notification, e-mail, own script). The test notification uses the topic "Error messages in the system" and is only sent if this topic is activated in the module instance. The function corresponds to the button "Send Test-Notification" in the module instance. The title of the test notification is "Helios easyControls // TEST", the topic (`helios_topic` for the own script) is `errors`.<br>
 The function always returns TRUE, even if no notification was sent.<br>
-Note: A test notification counts as a sent error notification. Further error notifications (including test notifications) are only sent again after the device has reported 0 errors during a data update.<br><br>
+A test notification can be sent any number of times. It does not affect whether a real error notification is sent.<br><br>
 
 ```php
     HELIOS_OperatingMode_Get(int $InstanceID);
