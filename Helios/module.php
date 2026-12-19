@@ -864,7 +864,7 @@ class HELIOS extends IPSModule
             $resultAR['max'] = max($optARint);
 
             if ($resultAR['min'] < $resultAR['max']) {
-                $this->SetBuffer('FanLevelMAX', $resultAR['max']);
+                $this->SetBuffer('FanLevelMAX', (string)$resultAR['max']);
                 return $resultAR;
             }
         }
@@ -3078,7 +3078,7 @@ class HELIOS extends IPSModule
 
             $result_fanlevel = $this->FunctionHelperSET('v00102', $fanlevel);
             // Start timer with for given period
-            $this->SetBuffer('FanLevel_Period_Seconds', $minutes * 60);
+            $this->SetBuffer('FanLevel_Period_Seconds', (string)($minutes * 60));
             $this->Timer_Control('FanLevel_Period', 1);
 
             $this->Timer_Control('GetAfterSet', 1);
@@ -3893,7 +3893,7 @@ class HELIOS extends IPSModule
 
         if ($result !== NULL) {
             $result = (int)$result;
-            $this->SetBuffer('FanLevelMIN', $result);
+            $this->SetBuffer('FanLevelMIN', (string)$result);
         }
 
         return $result;
