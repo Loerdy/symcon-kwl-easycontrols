@@ -2125,6 +2125,8 @@ class HELIOS extends IPSModule
         } elseif ($option === 2) {
             if ($TimerName === 'Update_BasicInfo') {
                 $this->BasicInit();
+                // Recalculate the interval so that the timer runs daily at the same time again
+                $this->Timer_Control('Update_BasicInfo', 1);
                 $result = true;
             } elseif ($TimerName === 'Update_Data') {
                 $this->Update_Data();
