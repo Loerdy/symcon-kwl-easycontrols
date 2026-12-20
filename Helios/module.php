@@ -2058,7 +2058,6 @@ class HELIOS extends IPSModule
         switch ($Ident) {
             case 'ErrorMsgsReset':
                 $this->System_Messages_Reset();
-                IPS_Sleep(3000);
                 $this->SetValue_IfDifferent($Ident, false);
                 break;
 
@@ -2068,7 +2067,6 @@ class HELIOS extends IPSModule
 
             case 'FilterReset':
                 $this->Filter_Reset();
-                IPS_Sleep(3000);
                 $this->SetValue_IfDifferent($Ident, false);
                 break;
 
@@ -2203,6 +2201,7 @@ class HELIOS extends IPSModule
                     $IntervalSeconds = $this->GetBuffer('FanLevel_Period_Seconds');
                 } elseif ($TimerName === 'GetAfterSet') {
                     $IntervalSeconds = 3;
+                    $this->SetBuffer('GetAfterSet_Stage', '0');
                 }
 
                 if ($IntervalSeconds === 0) {
@@ -2228,20 +2227,21 @@ class HELIOS extends IPSModule
                 $this->Timer_Control('FanLevel_Period', 0);
                 $result = true;
             } elseif ($TimerName === 'GetAfterSet') {
+                // Read the fan speeds several times while the fans adjust (3, 7, 12 and 17 seconds after the command)
+                // in stages of the same timer instead of waiting with IPS_Sleep
                 $this->Timer_Control('GetAfterSet', 0);
-                $this->FanLevel_Get();
-                $this->FanLevel_Percent_Get();
+                $stage = (int)$this->GetBuffer('GetAfterSet_Stage');
+                if ($stage === 0) {
+                    $this->FanLevel_Get();
+                    $this->FanLevel_Percent_Get();
+                }
                 $this->FanSpeed_ExhaustAir_Get();
                 $this->FanSpeed_SupplyAir_Get();
-                IPS_Sleep(4000);
-                $this->FanSpeed_ExhaustAir_Get();
-                $this->FanSpeed_SupplyAir_Get();
-                IPS_Sleep(5000);
-                $this->FanSpeed_ExhaustAir_Get();
-                $this->FanSpeed_SupplyAir_Get();
-                IPS_Sleep(5000);
-                $this->FanSpeed_ExhaustAir_Get();
-                $this->FanSpeed_SupplyAir_Get();
+                $nextIntervalsAR = array(4, 5, 5);
+                if (array_key_exists($stage, $nextIntervalsAR)) {
+                    $this->SetBuffer('GetAfterSet_Stage', (string)($stage + 1));
+                    $this->SetTimerInterval('GetAfterSet', $nextIntervalsAR[$stage] * 1000);
+                }
                 $result = true;
             } else {
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR // Unknown timer') . ' // Name = ' . $TimerName, 0, KL_ERROR);
