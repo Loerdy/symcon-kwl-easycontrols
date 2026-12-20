@@ -91,14 +91,21 @@ trait HeliosHelperBuffer
     {
         $DebugActive = $this->ReadPropertyBoolean('debug');
 
+        // If the data cannot be encoded (e.g. invalid UTF-8), the stored data is kept instead of being overwritten with an empty value
+        $BufferDataJSON = json_encode($BufferData);
+        if ($BufferDataJSON === false) {
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0044 // ' . $this->Translate('The data could not be converted to JSON - the stored data is kept') . ' // BufferName = ' . $BufferName . ' // ' . json_last_error_msg(), 0, KL_ERROR);
+            return false;
+        }
+
         if (strpos($BufferName, 'MultiBuffer_') === 0) {
             if (IPS_GetKernelVersion() >= 5.1) {
                 if ($DebugActive === true) {
-                    $this->SendDebug(__FUNCTION__, 'WriteAttributeString // BufferName = ' . $BufferName . ' // BufferData = ' . json_encode($BufferData), 0);
+                    $this->SendDebug(__FUNCTION__, 'WriteAttributeString // BufferName = ' . $BufferName . ' // BufferData = ' . $BufferDataJSON, 0);
                 }
-                return $this->WriteAttributeString($BufferName, json_encode($BufferData));
+                return $this->WriteAttributeString($BufferName, $BufferDataJSON);
             }
-            $BufferNew_AR = str_split(json_encode($BufferData), 8000);  // split buffer data into 8kb parts - ips buffer soft limit is 8kb
+            $BufferNew_AR = str_split($BufferDataJSON, 8000);  // split buffer data into 8kb parts - ips buffer soft limit is 8kb
             $BufferList = '';
             foreach ($BufferNew_AR as $BufferNew_Index => $BufferNew_Part) {
                 $BufferList .= $BufferNew_Index . ',';
@@ -118,10 +125,10 @@ trait HeliosHelperBuffer
             return $result;
         }
 
-        $result = $this->SetBuffer($BufferName, json_encode($BufferData));
+        $result = $this->SetBuffer($BufferName, $BufferDataJSON);
 
         if ($DebugActive === true) {
-            $this->SendDebug(__FUNCTION__, 'BufferName = ' . $BufferName . ' // BufferValue = ' . json_encode($BufferData), 0);
+            $this->SendDebug(__FUNCTION__, 'BufferName = ' . $BufferName . ' // BufferValue = ' . $BufferDataJSON, 0);
         }
 
         return $result;

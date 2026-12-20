@@ -48,6 +48,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 - Die regelmäßige Aktualisierung (`HELIOS_Update_Data`, Timer, Übernehmen der Einstellungen) läuft pro Instanz nicht mehr mehrfach gleichzeitig; ein weiterer Aufruf während eines laufenden Durchlaufs wird übersprungen. Ist die Anlage nicht erreichbar, endet der Durchlauf nach dem ersten Verbindungsfehler mit einer Fehlermeldung statt mit einer Meldung pro Abfrage. `HELIOS_Update_Data` gibt in diesen Fällen `false` zurück.
 - Eine Benachrichtigung (Filterwechsel, Fehler, Warnungen) wird nicht mehr doppelt verschickt, wenn zwei Abfragen gleichzeitig den Benachrichtigungsstatus prüfen.
 - Die Basis-Daten der Anlage (Abfrage aller rund 45 Dateien) werden pro Instanz nicht mehr mehrfach gleichzeitig ermittelt; ein weiterer Aufruf wartet und verwendet das gerade ermittelte Ergebnis. Das senkt die Last auf der easyControls-Steuerung, z. B. direkt nach dem Anlegen einer Instanz.
+- Können Gerätedaten nicht gespeichert werden (z. B. wegen ungültiger Zeichen in einem Text der Anlage), bleibt der bisher gespeicherte Datenbestand erhalten und es wird Fehler 0x0044 gemeldet. Vorher wurde er durch einen leeren Wert ersetzt.
 - Die Fehlermeldung 0x0018 von `HELIOS_OperatingMode_Whisper_Set` nennt jetzt den tatsächlich geprüften Bereich für die Dauer (5-180 Minuten statt 5-80).
 - `array_key_exists` wird nur noch auf Arrays aufgerufen. Unter PHP 8 führte ein Aufruf mit einem anderen Typ zu einem Fehler (Beitrag von Niels Thole, Pull Request #1).
 
