@@ -105,40 +105,38 @@ class HELIOS extends IPSModule
         $this->RegisterPropertyBoolean('pingcheckdisabled', false);
         $this->RegisterPropertyBoolean('debug', false);
 
-        if (IPS_GetKernelVersion() >= 5.1) {
-            $this->RegisterAttributeString('language', '');
-            $this->RegisterAttributeString('MultiBuffer_DataListAll', '');
-            $this->RegisterAttributeString('MultiBuffer_KWLdataAR_combined', '');
+        $this->RegisterAttributeString('language', '');
+        $this->RegisterAttributeString('MultiBuffer_DataListAll', '');
+        $this->RegisterAttributeString('MultiBuffer_KWLdataAR_combined', '');
 
-            // Check attributes for notifications
-            $this->RegisterAttributeString('notifsentcheck_filter', '0');
-            $this->RegisterAttributeString('notifsentcheck_errors', '0');
-            $this->RegisterAttributeString('notifsentcheck_warnings', '0');
+        // Check attributes for notifications
+        $this->RegisterAttributeString('notifsentcheck_filter', '0');
+        $this->RegisterAttributeString('notifsentcheck_errors', '0');
+        $this->RegisterAttributeString('notifsentcheck_warnings', '0');
 
-            // Attributes for default values of variables
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetPartyDuration', 5);
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetPartyFanLevel', 4);
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetWhisperDuration', 5);
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetWhisperFanLevel', 1);
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationProgram', 0);
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationFanLevel', 1);
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationDateStart', time());
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationDateEnd', strtotime('+7 days'));
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationIntervalTime', 3);
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationActivationPeriod', 60);
+        // Attributes for default values of variables
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetPartyDuration', 5);
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetPartyFanLevel', 4);
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetWhisperDuration', 5);
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetWhisperFanLevel', 1);
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationProgram', 0);
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationFanLevel', 1);
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationDateStart', time());
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationDateEnd', strtotime('+7 days'));
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationIntervalTime', 3);
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationActivationPeriod', 60);
 
-            // Check attributes if default values has been set
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetPartyDuration_DONE', false);
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetPartyFanLevel_DONE', false);
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetWhisperDuration_DONE', false);
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetWhisperFanLevel_DONE', false);
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationProgram_DONE', false);
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationFanLevel_DONE', false);
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationDateStart_DONE', false);
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationDateEnd_DONE', false);
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationIntervalTime_DONE', false);
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationActivationPeriod_DONE', false);
-        }
+        // Check attributes if default values has been set
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetPartyDuration_DONE', false);
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetPartyFanLevel_DONE', false);
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetWhisperDuration_DONE', false);
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetWhisperFanLevel_DONE', false);
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationProgram_DONE', false);
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationFanLevel_DONE', false);
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationDateStart_DONE', false);
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationDateEnd_DONE', false);
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationIntervalTime_DONE', false);
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationActivationPeriod_DONE', false);
 
         // Register timer
         $this->RegisterTimer('Update_BasicInfo', 0, 'HELIOS_Timer_Control($_IPS["TARGET"], "Update_BasicInfo", 2);');
@@ -308,13 +306,11 @@ class HELIOS extends IPSModule
      */
     private function Buffer_FillFromAttributes()
     {
-        if (IPS_GetKernelVersion() >= 5.1) {
-            $attributeAR = array('language');
-            foreach ($attributeAR as $attribute) {
-                $value = $this->ReadAttributeString($attribute);
-                if ($value !== '') {
-                    $this->SetBuffer($attribute, $value);
-                }
+        $attributeAR = array('language');
+        foreach ($attributeAR as $attribute) {
+            $value = $this->ReadAttributeString($attribute);
+            if ($value !== '') {
+                $this->SetBuffer($attribute, $value);
             }
         }
 
@@ -1966,11 +1962,7 @@ class HELIOS extends IPSModule
         try {
             // Reset notification status?!
             if ($reset === true) {
-                if (IPS_GetKernelVersion() >= 5.1) {
-                    $this->WriteAttributeString('notifsentcheck_' . $topic, '0');
-                } else {
-                    $this->SetBuffer('notifsentcheck_' . $topic, '0');
-                }
+                $this->WriteAttributeString('notifsentcheck_' . $topic, '0');
                 return true;
             }
 
@@ -1980,11 +1972,7 @@ class HELIOS extends IPSModule
             }
 
             // Notification already sent?
-            if (IPS_GetKernelVersion() >= 5.1) {
-                $check = $this->ReadAttributeString('notifsentcheck_' . $topic);
-            } else {
-                $check = $this->GetBuffer('notifsentcheck_' . $topic);
-            }
+            $check = $this->ReadAttributeString('notifsentcheck_' . $topic);
 
             // Notification has already been sent
             if ($check === '1') {
@@ -1992,11 +1980,7 @@ class HELIOS extends IPSModule
             }
 
             // Notification has not yet been sent!
-            if (IPS_GetKernelVersion() >= 5.1) {
-                $this->WriteAttributeString('notifsentcheck_' . $topic, '1');
-            } else {
-                $this->SetBuffer('notifsentcheck_' . $topic, '1');
-            }
+            $this->WriteAttributeString('notifsentcheck_' . $topic, '1');
 
             return 0;
         } finally {
@@ -4260,9 +4244,7 @@ class HELIOS extends IPSModule
         if (is_array($dataAR) && array_key_exists('LANG', $dataAR)) {
             $language = $dataAR['LANG'];
             $this->SetBuffer('language', $language);
-            if (IPS_GetKernelVersion() >= 5.1) {
-                $this->WriteAttributeString('language', $language);
-            }
+            $this->WriteAttributeString('language', $language);
             return $language;
         }
 
