@@ -1098,7 +1098,6 @@ class HELIOS extends IPSModule
 		{ "type": "Label", "label": "___________________________________________________________________________________________" },
 		{ "type": "Label", "label": "X days before a due filter change, set the state variable to -warning-:" },
 		{ "type": "NumberSpinner", "name": "filterremainingdayswarning", "caption": "Filter-Warning" },
-		{ "type": "NumberSpinner", "name": "filterchangeinterval", "caption": "Filter-Wechsel-Intervall (Monate)" },
 		{ "type": "Label", "label": "___________________________________________________________________________________________" },
 		{ "type": "Label", "label": "Settings for the visual display of status/error/warning/info messages:" },
 		{ "type": "ValidationTextBox", "name": "html_table_width", "caption": "Table width" },

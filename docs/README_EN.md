@@ -38,7 +38,6 @@ No Internet connection to the Helios Cloud Portal (www.easycontrols.net) is requ
 - De/activate different variable groups
 - Read out the image of the device and display it as a media object
 - How many days before the filter change the state variable should be set to -Warning-
-- Filter change interval
 - Optical display of status/error/warning and info messages
 - Replace the default names of the easyControls week programs with your own text (in IP-Symcon only)
 - De/activate logging for different variable groups of the module

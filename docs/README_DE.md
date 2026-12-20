@@ -38,7 +38,6 @@ Zum Auslesen/Steuern der Lüftungsanlage über dieses Modul ist keine Internetve
 - De/aktivieren von verschiedenen Variablengruppen
 - Bild des Gerätes auslesen und als Medienobjekt anzeigen
 - Wie viele Tage vor Filterwechsel die Zustandsvariable auf -Warnung- gesetzt werden soll
-- Intervall für den Filter-Wechsel
 - Optischen Darstellung der Status-/Fehler-/Warnung- und Info-Meldungen
 - Vorgegebene Namen der easyControls-Wochenprogramme durch eigenen Text ersetzen (nur in IP-Symcon)
 - Logging für verschiedene Variablen-Gruppen des Moduls de/aktivieren
