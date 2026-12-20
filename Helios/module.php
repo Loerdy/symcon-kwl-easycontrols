@@ -836,12 +836,11 @@ class HELIOS extends IPSModule
 
 
     /**
-     * DateFormat_Check (checks whether a date exists in the format required by the KWL and is generally valid)
+     * DateFormat_Determine (returns the date format set in the KWL as PHP date format, e.g. d.m.Y)
      *
-     * @param $date
-     * @return bool
+     * @return string|false
      */
-    private function DateFormat_Check($date)
+    private function DateFormat_Determine()
     {
         $dateFormatBuffer = $this->GetBuffer('DateFormat');
         if ($dateFormatBuffer !== '') {
@@ -855,7 +854,22 @@ class HELIOS extends IPSModule
             return false;
         }
 
-        $dateFormat = str_replace(array('dd', 'mm', 'yyyy'), array('d', 'm', 'Y'), $dateFormatNEED);
+        return str_replace(array('dd', 'mm', 'yyyy'), array('d', 'm', 'Y'), $dateFormatNEED);
+    }
+
+
+    /**
+     * DateFormat_Check (checks whether a date exists in the format required by the KWL and is generally valid)
+     *
+     * @param $date
+     * @return bool
+     */
+    private function DateFormat_Check($date)
+    {
+        $dateFormat = $this->DateFormat_Determine();
+        if ($dateFormat === false) {
+            return false;
+        }
 
         $dateOBJ = date_parse_from_format($dateFormat, (string)$date);
 
@@ -3679,8 +3693,17 @@ class HELIOS extends IPSModule
         $fanlevel = $this->GetValue('OperatingModePresetVacationFanLevel');
         $dateStartX = $this->GetValue('OperatingModePresetVacationDateStart');
         $dateEndX = $this->GetValue('OperatingModePresetVacationDateEnd');
-        $dateStart = date('d', $dateStartX) . '.' . date('m', $dateStartX) . '.' . date('Y', $dateStartX);
-        $dateEnd = date('d', $dateEndX) . '.' . date('m', $dateEndX) . '.' . date('Y', $dateEndX);
+
+        // The device expects the dates in the date format set in the KWL
+        $dateFormat = $this->DateFormat_Determine();
+        if ($dateFormat === false) {
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0039 // ' . $this->Translate('The date format of the device could not be determined - processing is canceled'), 0, KL_ERROR);
+            $this->OperatingMode_Get();
+            return false;
+        }
+        $dateStart = date($dateFormat, $dateStartX);
+        $dateEnd = date($dateFormat, $dateEndX);
+
         $intervalTime = $this->GetValue('OperatingModePresetVacationIntervalTime');
         $activationPeriod = $this->GetValue('OperatingModePresetVacationActivationPeriod');
 

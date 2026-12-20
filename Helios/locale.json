@@ -341,7 +341,8 @@
             "Functions were called": "Funktionen wurden aufgerufen",
             "is invalid": "ist ungültig",
             "Length": "Länge",
-            "Not shown, contains password field": "Nicht angezeigt, enthält Passwortfeld"
+            "Not shown, contains password field": "Nicht angezeigt, enthält Passwortfeld",
+            "The date format of the device could not be determined - processing is canceled": "Das Datumsformat der Anlage konnte nicht ermittelt werden - Verarbeitung wird abgebrochen"
         }
     }
 }
