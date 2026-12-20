@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /*
  * @package       Helios
  * @version       1.0
@@ -40,7 +42,7 @@ trait HeliosHelperDebug
 
         if (is_object($messageText)) {
             foreach ($messageText as $Key => $DebugData) {
-                parent::SendDebug($messageTitle . ':' . $Key, $DebugData, 0);
+                parent::SendDebug($messageTitle . ':' . $Key, $this->DataToString($DebugData), 0);
 
                 if ($logMessageType !== 99) {
                     $this->LogMessage($deviceIP . ' // ' . $messageTitle . ':' . $Key . ' // ' . $DebugData, $logMessageType);
@@ -49,7 +51,7 @@ trait HeliosHelperDebug
             }
         } elseif (is_array($messageText)) {
             foreach ($messageText as $Key => $DebugData) {
-                parent::SendDebug($messageTitle . ':' . $Key, $DebugData, 0);
+                parent::SendDebug($messageTitle . ':' . $Key, $this->DataToString($DebugData), 0);
 
                 if ($logMessageType !== 99) {
                     $this->LogMessage($deviceIP . ' // ' . $messageTitle . ':' . $Key . ' // ' . $DebugData, $logMessageType);
