@@ -12,6 +12,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 
 ### Geändert
 
+- Eigene Icons und ausgeblendete Variablen bleiben erhalten: Das Modul setzt Icon und Sichtbarkeit nur noch beim Anlegen einer Variable und nicht mehr bei jedem Übernehmen der Einstellungen oder Neustart von IP-Symcon.
 - Das Feld „Filter-Wechsel-Intervall (Monate)“ wurde aus dem Konfigurationsformular entfernt. Es hatte keine Wirkung; das Intervall wird in der Anlage gespeichert und über die Variable „Filter - Wechselintervall“ oder `HELIOS_Filter_ChangeInterval_Set` eingestellt. Ein gespeicherter Wert bleibt in der Instanzkonfiguration erhalten.
 - Die Test-Benachrichtigung (`HELIOS_Notification_Test`, Button „Test-Benachrichtigung senden“) hat jetzt den Titel „Helios easyControls // TEST“ und ist damit von einer echten Fehler-Benachrichtigung zu unterscheiden.
 - Die Temperaturvariable eines Feuchte-Fühlers heißt bei Neuanlage „Feuchte-Fühler Temperatur (Bezeichnung)“ und ist damit von der Feuchtevariable „Feuchte-Fühler (Bezeichnung)“ zu unterscheiden. Bestehende Variablen behalten ihren Namen.

@@ -261,6 +261,10 @@ trait HeliosHelperVariables
             $positionX = $position;
         }
 
+        // Icon and visibility are only set for a new variable, so that changes made by the user are kept
+        $varIDBefore = @$this->GetIDForIdent($varIdent);
+        $varIsNew = !(is_int($varIDBefore) && ($varIDBefore > 0));
+
         $varID = 0;
         switch ($varType) {
             case 0:
@@ -282,7 +286,7 @@ trait HeliosHelperVariables
 
         if ($varID > 0) {
 
-            if ($varIcon !== '') {
+            if (($varIcon !== '') && ($varIsNew === true)) {
                 IPS_SetIcon($varID, $varIcon);
             }
 
@@ -290,7 +294,9 @@ trait HeliosHelperVariables
                 IPS_SetPosition($varID, $positionX);
             }
 
-            IPS_SetHidden($varID, $hide);
+            if ($varIsNew === true) {
+                IPS_SetHidden($varID, $hide);
+            }
 
             if ($enableAction === true) {
                 $this->EnableAction($varIdent);
