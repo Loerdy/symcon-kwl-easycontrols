@@ -48,6 +48,9 @@ class HELIOS extends IPSModule
     // Set by curl_GET/curl_POST when the device could not be reached (only valid within the current call)
     private $connectionFailed = false;
 
+    // True while Update_Data is running in the current call (see Connection_Failed)
+    private $updateDataActive = false;
+
     // Nesting depth of the write lock within the current call (see WriteLock_Enter)
     private $writeLockDepth = 0;
 
@@ -416,6 +419,21 @@ class HELIOS extends IPSModule
 
 
     /**
+     * Connection_Failed (marks the device as not reachable for the current call; during Update_Data the run
+     * is ended here, so that the remaining queries do not each run into the ping or timeout and report an error)
+     *
+     * @return void
+     */
+    private function Connection_Failed()
+    {
+        $this->connectionFailed = true;
+        if ($this->updateDataActive === true) {
+            throw new RuntimeException('Device not reachable');
+        }
+    }
+
+
+    /**
      * curl_GET (retrieve data via curl from connected device)
      *
      * @param $url
@@ -428,8 +446,8 @@ class HELIOS extends IPSModule
         if ($this->ReadPropertyBoolean('pingcheckdisabled') === false) {
             if (@Sys_Ping($this->ReadPropertyString('deviceip'), 3000) === false) {
                 $this->InstanceStatus_Set_IfDifferent(206);
-                $this->connectionFailed = true;
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0014 // ' . $this->Translate('Ping failed // easyControls is not accessible via the network'), 0, KL_ERROR);
+                $this->Connection_Failed();
                 return false;
             }
             $this->InstanceStatus_Set_IfDifferent(102);
@@ -443,10 +461,11 @@ class HELIOS extends IPSModule
         curl_setopt($ch, CURLOPT_TIMEOUT_MS, CURLTIMEOUTMS);
 
         if (!$curlData = curl_exec($ch)) {
-            if (curl_errno($ch) !== 0) {
-                $this->connectionFailed = true;
-            }
+            $curlErrNo = curl_errno($ch);
             $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0001 // ' . $this->Translate('Data could not be transferred to the device'), 0, KL_ERROR);
+            if ($curlErrNo !== 0) {
+                $this->Connection_Failed();
+            }
             return false;
         }
 
@@ -472,10 +491,11 @@ class HELIOS extends IPSModule
             curl_setopt($ch, CURLOPT_TIMEOUT_MS, CURLTIMEOUTMS);
 
             if (!$curlData = curl_exec($ch)) {
-                if (curl_errno($ch) !== 0) {
-                    $this->connectionFailed = true;
-                }
+                $curlErrNo = curl_errno($ch);
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0003 // ' . $this->Translate('Data could not be transferred to the device'), 0, KL_ERROR);
+                if ($curlErrNo !== 0) {
+                    $this->Connection_Failed();
+                }
                 return false;
             }
         }
@@ -519,8 +539,8 @@ class HELIOS extends IPSModule
         if ($this->ReadPropertyBoolean('pingcheckdisabled') === false) {
             if (@Sys_Ping($host, 3000) === false) {
                 $this->InstanceStatus_Set_IfDifferent(206);
-                $this->connectionFailed = true;
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0014 // ' . $this->Translate('Ping failed // easyControls is not accessible via the network'), 0, KL_ERROR);
+                $this->Connection_Failed();
                 return false;
             }
             $this->InstanceStatus_Set_IfDifferent(102);
@@ -558,10 +578,11 @@ class HELIOS extends IPSModule
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
 
         if (!$curlData = curl_exec($ch)) {
-            if (curl_errno($ch) !== 0) {
-                $this->connectionFailed = true;
-            }
+            $curlErrNo = curl_errno($ch);
             $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0005 // ' . $this->Translate('Data could not be transferred to the device'), 0, KL_ERROR);
+            if ($curlErrNo !== 0) {
+                $this->Connection_Failed();
+            }
             return false;
         }
 
@@ -592,11 +613,12 @@ class HELIOS extends IPSModule
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
 
             if (!$curlData = curl_exec($ch)) {
-                if (curl_errno($ch) !== 0) {
-                    $this->connectionFailed = true;
-                }
+                $curlErrNo = curl_errno($ch);
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0007 // ' . $this->Translate('Data could not be transferred to the device'), 0, KL_ERROR);
                 curl_close($ch);
+                if ($curlErrNo !== 0) {
+                    $this->Connection_Failed();
+                }
                 return false;
             }
         }
@@ -5002,79 +5024,100 @@ class HELIOS extends IPSModule
 
     public function Update_Data()
     {
-        $DebugActive = $this->ReadPropertyBoolean('debug');
-
-        $time_start_code = 0;
-        if ($DebugActive === true) {
-            $time_start_code = microtime(true);
+        // Skip the run if another one of this instance is still active (timer, ApplyChanges, scripts)
+        $semaphore = 'HELIOS_' . $this->InstanceID . '_UpdateData';
+        if (IPS_SemaphoreEnter($semaphore, 0) === false) {
+            $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Another update is still running - this run is skipped'), 0);
+            return false;
         }
 
-        $resultAR = array();
+        $this->updateDataActive = true;
+        $this->connectionFailed = false;
 
-        $resultAR['Bypass'] = $this->Bypass_Get();
-        $resultAR['CO2control'] = $this->CO2Control_Get();
-        $resultAR['CO2Sensors'] = $this->CO2Sensors_All_Get();
-        $resultAR['Defrost'] = $this->Defrost_State_Get();
-        $resultAR['FanLevel'] = $this->FanLevel_Get();
-        $resultAR['FanLevelPercent'] = $this->FanLevel_Percent_Get();
-        if ($this->GetBuffer('v00348') === '1') {
-            $resultAR['FanSpeedSupplyAir'] = $this->FanSpeed_SupplyAir_Get();
-        }
-        if ($this->GetBuffer('v00349') === '1') {
-            $resultAR['FanSpeedExtractAir'] = $this->FanSpeed_ExhaustAir_Get();
-        }
-        $resultAR['FilterChangeIntervalMonths'] = $this->Filter_ChangeInterval_Get();
-        $resultAR['FilterRemainingDays'] = $this->Filter_RemainingDays_Get();
-        $heatRecoveryEfficiency = $this->HeatRecoveryEfficiency_Calculate();
-        if ($heatRecoveryEfficiency !== false) {
-            $resultAR['HeatRecoveryEfficiency'] = $heatRecoveryEfficiency;
-        }
-        $resultAR['HumidityControl'] = $this->HumidityControl_Get();
-        $resultAR['HumidityControlInternal'] = $this->HumidityControl_Internal_Get();
-        $resultAR['HumidityControlInternalExhaustAir'] = $this->HumidityControl_Internal_ExhaustAir_Get();
-        $resultAR['HumiditySensors'] = $this->HumiditySensors_All_Get();
-        $resultAR['OperatingModeRemainingMinutes'] = $this->OperatingMode_RemainingMinutes_Get();
-        $resultAR['OperationMode'] = $this->OperatingMode_Get();
-        if ($this->GetBuffer('feature_preheater') === '1') {
-            $resultAR['Preheater']['State'] = $this->Preheater_Status_Get();
-            $resultAR['Preheater']['ActualPower'] = $this->Preheater_ActualPower_Get();
-            $resultAR['Preheater']['HeatOutputDelivered'] = $this->Preheater_HeatOutputDelivered_Get();
-        }
-        if ($this->GetBuffer('feature_afterheater') === '1') {
-            $resultAR['Afterheater']['State'] = $this->Afterheater_Status_Get();
-            $resultAR['Afterheater']['ActualPower'] = $this->Afterheater_ActualPower_Get();
-            $resultAR['Afterheater']['HeatOutputDelivered'] = $this->Afterheater_HeatOutputDelivered_Get();
-        }
-        $resultAR['TemperatureComfort'] = $this->Temperature_Comfort_Get();
-        $resultAR['TemperatureSensors'] = $this->Temperature_Sensors_All_Get();
-        $resultAR['VOCcontrol'] = $this->VOCControl_Get();
-        $resultAR['VOCSensors'] = $this->VOCSensors_All_Get();
-        $resultAR['WeekProgram'] = $this->WeekProgram_Get();
-        $resultAR['System'] = $this->Update_System_Data();
+        try {
+            $DebugActive = $this->ReadPropertyBoolean('debug');
 
-        ksort($resultAR);
+            $time_start_code = 0;
+            if ($DebugActive === true) {
+                $time_start_code = microtime(true);
+            }
 
-        if ($DebugActive === true) {
-            $duration_code = round(microtime(true) - $time_start_code, 2);
-            $this->SendDebug(__FUNCTION__, $this->Translate('DURATION') . ' = ' . $duration_code . ' ' . $this->Translate('seconds'), 0);
-            $this->SendDebug(__FUNCTION__, 'DEBUG // resultAR = ' . $this->DataToString($resultAR), 0);
-        }
+            $resultAR = array();
 
-        $weeklyplanEventID = @$this->GetIDForIdent('WeeklyPlan');
-        if ($weeklyplanEventID > 0) {
-            if (IPS_EventExists($weeklyplanEventID) === true) {
-                if (IPS_GetEvent($weeklyplanEventID)['EventActive'] === true) {
-                    if (is_int($resultAR['WeekProgram']) === true) {
-                        if ($resultAR['WeekProgram'] < 5) {
-                            IPS_SetEventActive($weeklyplanEventID, false);
+            $resultAR['Bypass'] = $this->Bypass_Get();
+            $resultAR['CO2control'] = $this->CO2Control_Get();
+            $resultAR['CO2Sensors'] = $this->CO2Sensors_All_Get();
+            $resultAR['Defrost'] = $this->Defrost_State_Get();
+            $resultAR['FanLevel'] = $this->FanLevel_Get();
+            $resultAR['FanLevelPercent'] = $this->FanLevel_Percent_Get();
+            if ($this->GetBuffer('v00348') === '1') {
+                $resultAR['FanSpeedSupplyAir'] = $this->FanSpeed_SupplyAir_Get();
+            }
+            if ($this->GetBuffer('v00349') === '1') {
+                $resultAR['FanSpeedExtractAir'] = $this->FanSpeed_ExhaustAir_Get();
+            }
+            $resultAR['FilterChangeIntervalMonths'] = $this->Filter_ChangeInterval_Get();
+            $resultAR['FilterRemainingDays'] = $this->Filter_RemainingDays_Get();
+            $heatRecoveryEfficiency = $this->HeatRecoveryEfficiency_Calculate();
+            if ($heatRecoveryEfficiency !== false) {
+                $resultAR['HeatRecoveryEfficiency'] = $heatRecoveryEfficiency;
+            }
+            $resultAR['HumidityControl'] = $this->HumidityControl_Get();
+            $resultAR['HumidityControlInternal'] = $this->HumidityControl_Internal_Get();
+            $resultAR['HumidityControlInternalExhaustAir'] = $this->HumidityControl_Internal_ExhaustAir_Get();
+            $resultAR['HumiditySensors'] = $this->HumiditySensors_All_Get();
+            $resultAR['OperatingModeRemainingMinutes'] = $this->OperatingMode_RemainingMinutes_Get();
+            $resultAR['OperationMode'] = $this->OperatingMode_Get();
+            if ($this->GetBuffer('feature_preheater') === '1') {
+                $resultAR['Preheater']['State'] = $this->Preheater_Status_Get();
+                $resultAR['Preheater']['ActualPower'] = $this->Preheater_ActualPower_Get();
+                $resultAR['Preheater']['HeatOutputDelivered'] = $this->Preheater_HeatOutputDelivered_Get();
+            }
+            if ($this->GetBuffer('feature_afterheater') === '1') {
+                $resultAR['Afterheater']['State'] = $this->Afterheater_Status_Get();
+                $resultAR['Afterheater']['ActualPower'] = $this->Afterheater_ActualPower_Get();
+                $resultAR['Afterheater']['HeatOutputDelivered'] = $this->Afterheater_HeatOutputDelivered_Get();
+            }
+            $resultAR['TemperatureComfort'] = $this->Temperature_Comfort_Get();
+            $resultAR['TemperatureSensors'] = $this->Temperature_Sensors_All_Get();
+            $resultAR['VOCcontrol'] = $this->VOCControl_Get();
+            $resultAR['VOCSensors'] = $this->VOCSensors_All_Get();
+            $resultAR['WeekProgram'] = $this->WeekProgram_Get();
+            $resultAR['System'] = $this->Update_System_Data();
+
+            ksort($resultAR);
+
+            if ($DebugActive === true) {
+                $duration_code = round(microtime(true) - $time_start_code, 2);
+                $this->SendDebug(__FUNCTION__, $this->Translate('DURATION') . ' = ' . $duration_code . ' ' . $this->Translate('seconds'), 0);
+                $this->SendDebug(__FUNCTION__, 'DEBUG // resultAR = ' . $this->DataToString($resultAR), 0);
+            }
+
+            $weeklyplanEventID = @$this->GetIDForIdent('WeeklyPlan');
+            if ($weeklyplanEventID > 0) {
+                if (IPS_EventExists($weeklyplanEventID) === true) {
+                    if (IPS_GetEvent($weeklyplanEventID)['EventActive'] === true) {
+                        if (is_int($resultAR['WeekProgram']) === true) {
+                            if ($resultAR['WeekProgram'] < 5) {
+                                IPS_SetEventActive($weeklyplanEventID, false);
+                            }
                         }
                     }
                 }
             }
+
+
+            return $resultAR;
+        } catch (RuntimeException $e) {
+            if ($this->connectionFailed !== true) {
+                throw $e;
+            }
+            $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('The update was aborted because the device is not reachable'), 0);
+            return false;
+        } finally {
+            $this->updateDataActive = false;
+            IPS_SemaphoreLeave($semaphore);
         }
-
-
-        return $resultAR;
     }
 
 

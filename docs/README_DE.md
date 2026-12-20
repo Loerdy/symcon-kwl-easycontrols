@@ -680,7 +680,8 @@ Bitte den Abschnitt [Hinweise zum Wochenplan in IP-Symcon und Wochenprogramm in 
 ```php
     HELIOS_Update_Data(int $InstanceID);
 ```  
-Liest alle Informationen (inkl. System-Informationen) zum Gerät von easyControls aus, gibt die Daten als Array zurück schreibt die Daten in die jeweiligen Variablen.<br><br>
+Liest alle Informationen (inkl. System-Informationen) zum Gerät von easyControls aus, gibt die Daten als Array zurück schreibt die Daten in die jeweiligen Variablen.<br>
+Läuft für dieselbe Instanz bereits eine Aktualisierung, wird der Aufruf übersprungen. Ist die Anlage nicht erreichbar, wird die Aktualisierung nach dem ersten Verbindungsfehler abgebrochen. In beiden Fällen ist der Rückgabewert `false`.<br><br>
 
 ```php
     HELIOS_Update_System_Data(int $InstanceID);

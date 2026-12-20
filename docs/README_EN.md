@@ -680,7 +680,8 @@ Please read the section [Notes on the weekly schedule in IP-Symcon and weekly pr
 ```php
     HELIOS_Update_Data(int $InstanceID);
 ```  
-Reads all information (including system information) about the device from easyControls, returns the data as an array and writes the data into the respective variables.<br><br>
+Reads all information (including system information) about the device from easyControls, returns the data as an array and writes the data into the respective variables.<br>
+If an update of the same instance is already running, the call is skipped. If the device cannot be reached, the update is aborted after the first connection error. In both cases the return value is `false`.<br><br>
 
 ```php
     HELIOS_Update_System_Data(int $InstanceID);
