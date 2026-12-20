@@ -859,6 +859,22 @@ class HELIOS extends IPSModule
 
 
     /**
+     * DateFormat_Expected (date format set in the KWL as text for error messages)
+     *
+     * @return string
+     */
+    private function DateFormat_Expected()
+    {
+        $dateFormat = $this->GetBuffer('DateFormat');
+        if ($dateFormat === '') {
+            return $this->Translate('unknown');
+        }
+
+        return $dateFormat;
+    }
+
+
+    /**
      * DateFormat_Check (checks whether a date exists in the format required by the KWL and is generally valid)
      *
      * @param $date
@@ -3636,13 +3652,13 @@ class HELIOS extends IPSModule
 
         // Check date start
         if ($this->DateFormat_Check($dateStart) === false) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0022 // ' . $this->Translate('The entered date (start) is invalid or in the wrong format - valid format is ') . ' // ' . $this->Translate('Date entered') . ' = ' . $this->DataToString($dateStart), 0, KL_ERROR);
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0022 // ' . $this->Translate('The entered date (start) is invalid or in the wrong format - valid format is ') . $this->DateFormat_Expected() . ' // ' . $this->Translate('Date entered') . ' = ' . $this->DataToString($dateStart), 0, KL_ERROR);
             return false;
         }
 
         // Check date end
         if ($this->DateFormat_Check($dateEnd) === false) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0023 // ' . $this->Translate('The entered date (end) is invalid or in the wrong format - valid format is ') . ' // ' . $this->Translate('Date entered') . ' = ' . $this->DataToString($dateEnd), 0, KL_ERROR);
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0023 // ' . $this->Translate('The entered date (end) is invalid or in the wrong format - valid format is ') . $this->DateFormat_Expected() . ' // ' . $this->Translate('Date entered') . ' = ' . $this->DataToString($dateEnd), 0, KL_ERROR);
             return false;
         }
 

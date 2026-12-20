@@ -165,6 +165,7 @@
             "The entered date (start) is invalid or in the wrong format - valid format is ": "Das eingegebene Datum (Start) ist ungültig oder im falschen Format - gültiges Format ist ",
             "The entered date (end) is invalid or in the wrong format - valid format is ": "Das eingegebene Datum (Ende) ist ungültig oder im falschen Format - gültiges Format ist ",
             "Date entered": "Eingegebenes Datum",
+            "unknown": "unbekannt",
             "Constant": "Konstant",
             "Interval": "Intervall",
             "Program": "Programm",
