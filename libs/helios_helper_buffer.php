@@ -28,7 +28,7 @@ trait HeliosHelperBuffer
 {
 
     /**
-     * GetBufferX (extends the function "GetBuffer" by the possibility to read large strings, arrays, ... also from multi buffers)
+     * GetBufferX (reads JSON data from a buffer; names starting with "MultiBuffer_" are read from the attribute of the same name)
      *
      * @param $BufferName
      * @return bool|mixed
@@ -39,29 +39,12 @@ trait HeliosHelperBuffer
 
         if (strpos($BufferName, 'MultiBuffer_') === 0) {
 
-            if (IPS_GetKernelVersion() >= 5.1) {
-                $data = $this->ReadAttributeString($BufferName);
-                if ($DebugActive === true) {
-                    $this->SendDebug(__FUNCTION__, 'DEBUG // ReadAttributeString // BufferName = ' . $BufferName . ' // AttributeData = ' . $data, 0);
-                }
-                if ($data !== '') {
-                    return @json_decode($data, true);
-                }
+            $data = $this->ReadAttributeString($BufferName);
+            if ($DebugActive === true) {
+                $this->SendDebug(__FUNCTION__, 'DEBUG // ReadAttributeString // BufferName = ' . $BufferName . ' // AttributeData = ' . $data, 0);
             }
-
-            $Buffer_Keys = @json_decode($this->GetBuffer('List_' . $BufferName), true); // get info from special list-buffer, how many parts this multi-buffer has
-            if ($Buffer_Keys !== NULL) {
-                $Buffer_Keys_AR = explode(',', $Buffer_Keys);
-                $BufferParts = '';
-                foreach ($Buffer_Keys_AR as $BufferIndex) {
-                    $BufferParts .= $this->GetBuffer($BufferName . '_' . $BufferIndex);
-                }
-
-                if ($DebugActive === true) {
-                    $this->SendDebug(__FUNCTION__, 'DEBUG // BufferName = ' . $BufferName . ' // BufferValue = ' . $BufferParts, 0);
-                }
-
-                return @json_decode($BufferParts, true);
+            if ($data !== '') {
+                return @json_decode($data, true);
             }
 
             if ($DebugActive === true) {
@@ -81,7 +64,7 @@ trait HeliosHelperBuffer
 
 
     /**
-     * SetBufferX (extends the function "SetBuffer" by the possibility to split and save large strings, arrays, ... into several buffers)
+     * SetBufferX (stores data as JSON in a buffer; names starting with "MultiBuffer_" are stored in the attribute of the same name)
      *
      * @param $BufferName
      * @param $BufferData
@@ -99,30 +82,10 @@ trait HeliosHelperBuffer
         }
 
         if (strpos($BufferName, 'MultiBuffer_') === 0) {
-            if (IPS_GetKernelVersion() >= 5.1) {
-                if ($DebugActive === true) {
-                    $this->SendDebug(__FUNCTION__, 'WriteAttributeString // BufferName = ' . $BufferName . ' // BufferData = ' . $BufferDataJSON, 0);
-                }
-                return $this->WriteAttributeString($BufferName, $BufferDataJSON);
-            }
-            $BufferNew_AR = str_split($BufferDataJSON, 8000);  // split buffer data into 8kb parts - ips buffer soft limit is 8kb
-            $BufferList = '';
-            foreach ($BufferNew_AR as $BufferNew_Index => $BufferNew_Part) {
-                $BufferList .= $BufferNew_Index . ',';
-
-                $this->SetBuffer($BufferName . '_' . $BufferNew_Index, $BufferNew_Part);  // put part in buffer
-                if ($DebugActive === true) {
-                    $this->SendDebug(__FUNCTION__, 'BufferName = ' . $BufferName . '_' . $BufferNew_Index . ' // BufferValuePart = ' . $BufferNew_Part, 0);
-                }
-            }
-
-            $result = $this->SetBuffer('List_' . $BufferName, json_encode(substr($BufferList, 0, -1))); // set new buffer list
-
             if ($DebugActive === true) {
-                $this->SendDebug(__FUNCTION__, 'BufferName = List_' . $BufferName . ' // BufferList = ' . substr($BufferList, 0, -1), 0);
+                $this->SendDebug(__FUNCTION__, 'WriteAttributeString // BufferName = ' . $BufferName . ' // BufferData = ' . $BufferDataJSON, 0);
             }
-
-            return $result;
+            return $this->WriteAttributeString($BufferName, $BufferDataJSON);
         }
 
         $result = $this->SetBuffer($BufferName, $BufferDataJSON);
