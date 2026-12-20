@@ -508,8 +508,6 @@ class HELIOS extends IPSModule
             }
         }
 
-        curl_close($ch);
-
         if (strpos($curlData, '404') !== false) {
             if ((strpos($url, '/dl2_') !== false) || (strpos($url, '/lab2_') !== false) || (strpos($url, '/dl7_') !== false) || (strpos($url, '/dl10_') !== false) || (strpos($url, '/dl16_') !== false)) {
                 // TEMP. NO ERROR MESSAGE
@@ -623,7 +621,6 @@ class HELIOS extends IPSModule
             if (!$curlData = curl_exec($ch)) {
                 $curlErrNo = curl_errno($ch);
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0007 // ' . $this->Translate('Data could not be transferred to the device'), 0, KL_ERROR);
-                curl_close($ch);
                 if ($curlErrNo !== 0) {
                     $this->Connection_Failed();
                 }
