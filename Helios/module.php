@@ -518,7 +518,6 @@ class HELIOS extends IPSModule
                 $this->InstanceStatus_Set_IfDifferent(206);
                 $this->connectionFailed = true;
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0014 // ' . $this->Translate('Ping failed // easyControls is not accessible via the network'), 0, KL_ERROR);
-                IPS_LogMessage('easyControls--' . __FUNCTION__, $this->Translate('ERROR') . ' // 0x0014 // ' . $this->Translate('Ping failed // easyControls is not accessible via the network'));
                 return false;
             }
             $this->InstanceStatus_Set_IfDifferent(102);
