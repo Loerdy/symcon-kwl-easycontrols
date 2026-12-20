@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /*
  * @package       Helios
  * @version       1.0
@@ -160,7 +162,11 @@ trait HeliosHelperVariables
         $this->WriteAttributeBoolean($defaultAttribute . '_DONE', true);
 
         $defaultValue = NULL;
-        $defaultAttributeType = @IPS_GetVariable($this->GetIDForIdent($varIdent))['VariableType'];
+        $defaultAttributeType = NULL;
+        $varID = @$this->GetIDForIdent($varIdent);
+        if (is_int($varID) && ($varID > 0) && (IPS_VariableExists($varID) === true)) {
+            $defaultAttributeType = IPS_GetVariable($varID)['VariableType'];
+        }
         if ($defaultAttributeType === 0) {
             $defaultValue = $this->ReadAttributeBoolean($defaultAttribute);
         } elseif ($defaultAttributeType === 1) {
