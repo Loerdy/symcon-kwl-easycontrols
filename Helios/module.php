@@ -1118,7 +1118,13 @@ class HELIOS extends IPSModule
             }
         }
 
-        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0011 // ' . $function . ' // ' . $this->Translate('No data could be retrieved') . ' // ID = ' . $id . ' // dataAR = ' . $this->DataToString($dataAR), 0, KL_ERROR);
+        // Only ID (and file) in the message window - the complete data is only shown in the debug output
+        $fileInfo = '';
+        if (isset($file) && is_string($file)) {
+            $fileInfo = ' // ' . $this->Translate('File') . ' = ' . $file;
+        }
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0011 // ' . $function . ' // ' . $this->Translate('No data could be retrieved') . ' // ID = ' . $id . $fileInfo, 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, 'DEBUG // ID = ' . $id . ' // dataAR = ' . $this->DataToString($dataAR), 0);
 
         return NULL;
     }
@@ -1525,7 +1531,8 @@ class HELIOS extends IPSModule
             return $dataAR['File'];
         }
 
-        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id . ' // Array = ' . $this->DataToString($dataAR), 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id, 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, 'DEBUG // ID = ' . $id . ' // Array = ' . $this->DataToString($dataAR), 0);
 
         return false;
     }
@@ -1564,7 +1571,8 @@ class HELIOS extends IPSModule
             }
         }
 
-        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id . ' // Array = ' . $this->DataToString($dataAR), 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id, 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, 'DEBUG // ID = ' . $id . ' // Array = ' . $this->DataToString($dataAR), 0);
 
         return false;
     }
@@ -1621,7 +1629,8 @@ class HELIOS extends IPSModule
             }
         }
 
-        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id . ' // Array = ' . $this->DataToString($dataAR), 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id, 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, 'DEBUG // ID = ' . $id . ' // Array = ' . $this->DataToString($dataAR), 0);
 
         return false;
     }
@@ -1661,7 +1670,8 @@ class HELIOS extends IPSModule
             }
         }
 
-        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id . ' // Array = ' . $this->DataToString($array), 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id, 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, 'DEBUG // ID = ' . $id . ' // Array = ' . $this->DataToString($array), 0);
 
         return false;
     }
@@ -1690,7 +1700,8 @@ class HELIOS extends IPSModule
             }
         }
 
-        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id . ' // Array = ' . $this->DataToString($AllDataAR), 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id, 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, 'DEBUG // ID = ' . $id . ' // Array = ' . $this->DataToString($AllDataAR), 0);
 
         return false;
     }
