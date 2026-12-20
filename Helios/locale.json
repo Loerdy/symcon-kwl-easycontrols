@@ -117,6 +117,7 @@
             "The variables were successfully created": "Die Variablen wurden erfolgreich erstellt",
             "DateTime object could not be created - timer is stopped": "DateTime-Objekt konnte nicht erstellt werden - Timer wird angehalten",
             "There was a problem collecting the basic data": "Es gab ein Problem beim Sammeln der Basis-Daten",
+            "Collecting the data was aborted because the device is not reachable": "Das Sammeln der Daten wurde abgebrochen, weil die Anlage nicht erreichbar ist",
             "day": "Tag",
             "days": "Tage",
             "hour": "Stunde",

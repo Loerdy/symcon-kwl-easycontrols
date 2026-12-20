@@ -45,6 +45,9 @@ class HELIOS extends IPSModule
 {
     use HeliosHelperBuffer, HeliosHelperDebug, HeliosHelperVariables;
 
+    // Set by curl_GET/curl_POST when the device could not be reached (only valid within the current call)
+    private $connectionFailed = false;
+
 
     /**
      * Create (internal SDK function)
@@ -422,6 +425,7 @@ class HELIOS extends IPSModule
         if ($this->ReadPropertyBoolean('pingcheckdisabled') === false) {
             if (@Sys_Ping($this->ReadPropertyString('deviceip'), 3000) === false) {
                 $this->InstanceStatus_Set_IfDifferent(206);
+                $this->connectionFailed = true;
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0014 // ' . $this->Translate('Ping failed // easyControls is not accessible via the network'), 0, KL_ERROR);
                 return false;
             }
@@ -436,6 +440,9 @@ class HELIOS extends IPSModule
         curl_setopt($ch, CURLOPT_TIMEOUT_MS, CURLTIMEOUTMS);
 
         if (!$curlData = curl_exec($ch)) {
+            if (curl_errno($ch) !== 0) {
+                $this->connectionFailed = true;
+            }
             $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0001 // ' . $this->Translate('Data could not be transferred to the device'), 0, KL_ERROR);
             return false;
         }
@@ -462,6 +469,9 @@ class HELIOS extends IPSModule
             curl_setopt($ch, CURLOPT_TIMEOUT_MS, CURLTIMEOUTMS);
 
             if (!$curlData = curl_exec($ch)) {
+                if (curl_errno($ch) !== 0) {
+                    $this->connectionFailed = true;
+                }
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0003 // ' . $this->Translate('Data could not be transferred to the device'), 0, KL_ERROR);
                 return false;
             }
@@ -506,6 +516,7 @@ class HELIOS extends IPSModule
         if ($this->ReadPropertyBoolean('pingcheckdisabled') === false) {
             if (@Sys_Ping($host, 3000) === false) {
                 $this->InstanceStatus_Set_IfDifferent(206);
+                $this->connectionFailed = true;
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0014 // ' . $this->Translate('Ping failed // easyControls is not accessible via the network'), 0, KL_ERROR);
                 IPS_LogMessage('easyControls--' . __FUNCTION__, $this->Translate('ERROR') . ' // 0x0014 // ' . $this->Translate('Ping failed // easyControls is not accessible via the network'));
                 return false;
@@ -545,6 +556,9 @@ class HELIOS extends IPSModule
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
 
         if (!$curlData = curl_exec($ch)) {
+            if (curl_errno($ch) !== 0) {
+                $this->connectionFailed = true;
+            }
             $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0005 // ' . $this->Translate('Data could not be transferred to the device'), 0, KL_ERROR);
             return false;
         }
@@ -576,6 +590,9 @@ class HELIOS extends IPSModule
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
 
             if (!$curlData = curl_exec($ch)) {
+                if (curl_errno($ch) !== 0) {
+                    $this->connectionFailed = true;
+                }
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0007 // ' . $this->Translate('Data could not be transferred to the device'), 0, KL_ERROR);
                 curl_close($ch);
                 return false;
@@ -765,6 +782,7 @@ class HELIOS extends IPSModule
         $FileAR = array('dl§_&.xml', 'lab§_&.xml', 'werte§.xml');
 
         $DataListAll_AR = array();
+        $this->connectionFailed = false;
         foreach ($NrAR as $Nr) {
             foreach ($FileAR as $File) {
                 $requestData = str_replace(array('§', '&'), array($Nr, $lang), $File);
@@ -777,6 +795,10 @@ class HELIOS extends IPSModule
 
                 if ($result !== false) {
                     $DataListAll_AR[$Nr][$requestData] = $result;
+                } elseif ($this->connectionFailed === true) {
+                    // Device not reachable - further requests would fail as well
+                    $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Collecting the data was aborted because the device is not reachable'), 0);
+                    break 2;
                 } else {
                     continue;
                 }
