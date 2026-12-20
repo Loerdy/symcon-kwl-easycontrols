@@ -652,12 +652,21 @@ class HELIOS extends IPSModule
                         $SearchIndexWerteID = @array_search((string)$LAB_ID_Value, $SearchAR_WERTE, false);
 
                         if (($SearchIndexLabID !== false) && ($SearchIndexWerteID !== false)) {
-                            $Text = (string)$RawAR[$RawIndex][$FilenameLAB]['VL'][$SearchIndexLabID];
+                            // An empty XML element is delivered as an empty array
+                            $Text = $RawAR[$RawIndex][$FilenameLAB]['VL'][$SearchIndexLabID];
+                            if ($Text === array()) {
+                                $Text = '';
+                            }
+                            $Text = (string)$Text;
                             if (substr($Text, -1) === ':') {
                                 $Text = substr($Text, 0, -1);
                             }
 
-                            $Value = (string)$RawAR[$RawIndex][$FilenameW]['VA'][$SearchIndexWerteID];
+                            $Value = $RawAR[$RawIndex][$FilenameW]['VA'][$SearchIndexWerteID];
+                            if ($Value === array()) {
+                                $Value = '';
+                            }
+                            $Value = (string)$Value;
                             if (substr($Value, -4) === '.hGP') {
                                 $Value = substr($Value, 0, -4);
                             }
