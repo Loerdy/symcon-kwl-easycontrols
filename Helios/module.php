@@ -4422,9 +4422,10 @@ class HELIOS extends IPSModule
         $result = $this->FunctionHelperGET('v01106', __FUNCTION__, true);
 
         if ($result !== NULL) {
-            $result = (int)$result / 60;
+            $minutes = (int)$result;
+            $result = $minutes / 60;
 
-            $this->SetValue_IfDifferent('OperatingHoursAfterheater', $result);
+            $this->SetValue_IfDifferent('OperatingHoursAfterheater', intdiv($minutes, 60));
         }
 
         return $result;
@@ -4436,9 +4437,10 @@ class HELIOS extends IPSModule
         $result = $this->FunctionHelperGET('v01104', __FUNCTION__, true);
 
         if ($result !== NULL) {
-            $result = (int)$result / 60;
+            $minutes = (int)$result;
+            $result = $minutes / 60;
 
-            $this->SetValue_IfDifferent('OperatingHoursExtractAirFan', $result);
+            $this->SetValue_IfDifferent('OperatingHoursExtractAirFan', intdiv($minutes, 60));
         }
 
         return $result;
@@ -4459,9 +4461,10 @@ class HELIOS extends IPSModule
         $result = $this->FunctionHelperGET('v01105', __FUNCTION__, true);
 
         if ($result !== NULL) {
-            $result = (int)$result / 60;
+            $minutes = (int)$result;
+            $result = $minutes / 60;
 
-            $this->SetValue_IfDifferent('OperatingHoursPreheater', $result);
+            $this->SetValue_IfDifferent('OperatingHoursPreheater', intdiv($minutes, 60));
         }
 
         return $result;
@@ -4473,9 +4476,10 @@ class HELIOS extends IPSModule
         $result = $this->FunctionHelperGET('v01103', __FUNCTION__, true);
 
         if ($result !== NULL) {
-            $result = (int)$result / 60;
+            $minutes = (int)$result;
+            $result = $minutes / 60;
 
-            $this->SetValue_IfDifferent('OperatingHoursSupplyAirFan', $result);
+            $this->SetValue_IfDifferent('OperatingHoursSupplyAirFan', intdiv($minutes, 60));
         }
 
         return $result;
