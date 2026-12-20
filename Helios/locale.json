@@ -120,6 +120,8 @@
             "Collecting the data was aborted because the device is not reachable": "Das Sammeln der Daten wurde abgebrochen, weil die Anlage nicht erreichbar ist",
             "Another update is still running - this run is skipped": "Eine andere Aktualisierung läuft noch - dieser Durchlauf wird übersprungen",
             "The update was aborted because the device is not reachable": "Die Aktualisierung wurde abgebrochen, weil die Anlage nicht erreichbar ist",
+            "The notification status could not be locked - processing is canceled": "Der Benachrichtigungsstatus konnte nicht gesperrt werden - Bearbeitung wird abgebrochen",
+            "Topic": "Thema",
             "Another fan level or operating mode command is still running - processing is canceled": "Ein anderer Befehl zu Lüfterstufe oder Betriebsart läuft noch - Bearbeitung wird abgebrochen",
             "day": "Tag",
             "days": "Tage",

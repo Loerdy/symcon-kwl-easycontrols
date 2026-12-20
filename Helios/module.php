@@ -1935,45 +1935,60 @@ class HELIOS extends IPSModule
      *
      * @param $topic
      * @param $reset
-     * @return integer|true
+     * @return integer|bool
      */
     private function Notification_Helper($topic, $reset = false)
     {
-        // Reset notification status?!
-        if ($reset === true) {
-            if (IPS_GetKernelVersion() >= 5.1) {
-                $this->WriteAttributeString('notifsentcheck_' . $topic, '0');
-            } else {
-                $this->SetBuffer('notifsentcheck_' . $topic, '0');
+        // Reading, checking and setting the "already sent" lock must not interleave with a parallel call,
+        // otherwise both calls see '0' and the notification is sent twice
+        $semaphore = 'HELIOS_' . $this->InstanceID . '_Notification';
+        if (IPS_SemaphoreEnter($semaphore, 5000) === false) {
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0042 // ' . $this->Translate('The notification status could not be locked - processing is canceled') . ' // ' . $this->Translate('Topic') . ' = ' . $topic, 0, KL_ERROR);
+            if ($reset === true) {
+                return false;
             }
-            return true;
-        }
-
-        // Topic not selected in module instance?
-        if ($this->ReadPropertyBoolean('notif_sel_' . $topic) === false) {
-            return 9;
-        }
-
-        // Notification already sent?
-        if (IPS_GetKernelVersion() >= 5.1) {
-            $check = $this->ReadAttributeString('notifsentcheck_' . $topic);
-        } else {
-            $check = $this->GetBuffer('notifsentcheck_' . $topic);
-        }
-
-        // Notification has already been sent
-        if ($check === '1') {
             return 1;
         }
 
-        // Notification has not yet been sent!
-        if (IPS_GetKernelVersion() >= 5.1) {
-            $this->WriteAttributeString('notifsentcheck_' . $topic, '1');
-        } else {
-            $this->SetBuffer('notifsentcheck_' . $topic, '1');
-        }
+        try {
+            // Reset notification status?!
+            if ($reset === true) {
+                if (IPS_GetKernelVersion() >= 5.1) {
+                    $this->WriteAttributeString('notifsentcheck_' . $topic, '0');
+                } else {
+                    $this->SetBuffer('notifsentcheck_' . $topic, '0');
+                }
+                return true;
+            }
 
-        return 0;
+            // Topic not selected in module instance?
+            if ($this->ReadPropertyBoolean('notif_sel_' . $topic) === false) {
+                return 9;
+            }
+
+            // Notification already sent?
+            if (IPS_GetKernelVersion() >= 5.1) {
+                $check = $this->ReadAttributeString('notifsentcheck_' . $topic);
+            } else {
+                $check = $this->GetBuffer('notifsentcheck_' . $topic);
+            }
+
+            // Notification has already been sent
+            if ($check === '1') {
+                return 1;
+            }
+
+            // Notification has not yet been sent!
+            if (IPS_GetKernelVersion() >= 5.1) {
+                $this->WriteAttributeString('notifsentcheck_' . $topic, '1');
+            } else {
+                $this->SetBuffer('notifsentcheck_' . $topic, '1');
+            }
+
+            return 0;
+        } finally {
+            IPS_SemaphoreLeave($semaphore);
+        }
     }
 
 
