@@ -4020,7 +4020,7 @@ class HELIOS extends IPSModule
 
             $data = (int)$data;
 
-            if (($data >= 0) && ($data <= 9)) {
+            if (($data >= 0) && ($data <= 10)) {
                 $resultAR = array();
                 for ($i = 0; $i <= 9; $i++) {
                     if ($data === $i + 1) {
