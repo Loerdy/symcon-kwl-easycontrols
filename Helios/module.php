@@ -511,7 +511,7 @@ class HELIOS extends IPSModule
             }
         }
 
-        $result = @json_decode(@json_encode(@simplexml_load_string($curlData)), true);
+        $result = $this->XML_Decode($curlData);
         if ($result === false) {
             return trim($curlData);
         }
@@ -642,7 +642,25 @@ class HELIOS extends IPSModule
             return true;
         }
 
-        return @json_decode(@json_encode(@simplexml_load_string($curlData)), true);
+        return $this->XML_Decode($curlData);
+    }
+
+
+    /**
+     * XML_Decode (converts the XML answer of the device into an array; if the conversion to JSON fails, NULL is returned
+     * instead of passing false to json_decode)
+     *
+     * @param $data
+     * @return mixed
+     */
+    private function XML_Decode($data)
+    {
+        $json = @json_encode(@simplexml_load_string($data));
+        if ($json === false) {
+            return NULL;
+        }
+
+        return @json_decode($json, true);
     }
 
 
@@ -2275,7 +2293,7 @@ class HELIOS extends IPSModule
                 } elseif ($TimerName === 'Update_Data') {
                     $IntervalSeconds = $this->ReadPropertyInteger('timerinterval');
                 } elseif ($TimerName === 'FanLevel_Period') {
-                    $IntervalSeconds = $this->GetBuffer('FanLevel_Period_Seconds');
+                    $IntervalSeconds = (int)$this->GetBuffer('FanLevel_Period_Seconds');
                 } elseif ($TimerName === 'GetAfterSet') {
                     $IntervalSeconds = 3;
                     $this->SetBuffer('GetAfterSet_Stage', '0');
@@ -4244,7 +4262,7 @@ class HELIOS extends IPSModule
     public function System_Language_Get()
     {
         $dataAR = $this->Data_Get_Werte('werte4.xml');
-        if (is_array($dataAR) && array_key_exists('LANG', $dataAR)) {
+        if (is_array($dataAR) && array_key_exists('LANG', $dataAR) && is_string($dataAR['LANG'])) {
             $language = $dataAR['LANG'];
             $this->SetBuffer('language', $language);
             $this->WriteAttributeString('language', $language);
