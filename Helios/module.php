@@ -494,9 +494,10 @@ class HELIOS extends IPSModule
      * @param $postData
      * @param $refererURL
      * @param $xml
+     * @param $debugResponse (true for write requests: debug output of HTTP status and start of the response)
      * @return bool
      */
-    private function curl_POST($postData, $refererURL, $xml = false)
+    private function curl_POST($postData, $refererURL, $xml = false, $debugResponse = false)
     {
         $DebugActive = $this->ReadPropertyBoolean('debug');
 
@@ -579,6 +580,16 @@ class HELIOS extends IPSModule
                 curl_close($ch);
                 return false;
             }
+        }
+
+        // Write requests only: shows how the device answered a command (status and start of the response)
+        if ($debugResponse === true && $DebugActive === true) {
+            if (stripos($curlData, 'v00402') !== false) {
+                $responseStart = $this->Translate('Not shown, contains password field');
+            } else {
+                $responseStart = substr(trim(preg_replace('/\s+/', ' ', $curlData)), 0, 200);
+            }
+            $this->SendDebug(__FUNCTION__, 'DEBUG // HTTP = ' . curl_getinfo($ch, CURLINFO_RESPONSE_CODE) . ' // ' . $this->Translate('Length') . ' = ' . strlen($curlData) . ' // ' . $this->Translate('Response') . ' = ' . $responseStart, 0);
         }
 
         if (strpos($curlData, 'easyControls: Basic Modul SD-Card Error:4') !== false) {
@@ -1045,7 +1056,7 @@ class HELIOS extends IPSModule
             $this->SendDebug(__FUNCTION__, 'DEBUG // xml = ' . $xml . ' // postData = ' . $postData . ' // refererURL = ' . $refererURL, 0);
         }
 
-        return $this->curl_POST($postData, $refererURL, $xml);
+        return $this->curl_POST($postData, $refererURL, $xml, true);
     }
 
 
@@ -1068,7 +1079,7 @@ class HELIOS extends IPSModule
             $this->SendDebug(__FUNCTION__, 'DEBUG // postData = ' . $postData . ' // refererURL = ' . $refererURL, 0);
         }
 
-        return $this->curl_POST($postData, $refererURL);
+        return $this->curl_POST($postData, $refererURL, false, true);
     }
 
 

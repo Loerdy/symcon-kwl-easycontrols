@@ -339,7 +339,9 @@
             "Timer has been stopped": "Timer wurde angehalten",
             "Timer has been started": "Timer wurde gestartet",
             "Functions were called": "Funktionen wurden aufgerufen",
-            "is invalid": "ist ungültig"
+            "is invalid": "ist ungültig",
+            "Length": "Länge",
+            "Not shown, contains password field": "Nicht angezeigt, enthält Passwortfeld"
         }
     }
 }
