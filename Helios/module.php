@@ -1939,8 +1939,14 @@ class HELIOS extends IPSModule
             $vacation_fanlevel = $this->GetValue('OperatingModePresetVacationFanLevel');
             $vacation_dateStartX = $this->GetValue('OperatingModePresetVacationDateStart');
             $vacation_dateEndX = $this->GetValue('OperatingModePresetVacationDateEnd');
-            $vacation_dateStart = date('d', $vacation_dateStartX) . '.' . date('m', $vacation_dateStartX) . '.' . date('Y', $vacation_dateStartX);
-            $vacation_dateEnd = date('d', $vacation_dateEndX) . '.' . date('m', $vacation_dateEndX) . '.' . date('Y', $vacation_dateEndX);
+            // The device expects the dates in the date format set in the KWL
+            $dateFormat = $this->DateFormat_Determine();
+            if ($dateFormat === false) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0040 // ' . $this->Translate('The date format of the device could not be determined - processing is canceled'), 0, KL_ERROR);
+                return;
+            }
+            $vacation_dateStart = date($dateFormat, $vacation_dateStartX);
+            $vacation_dateEnd = date($dateFormat, $vacation_dateEndX);
             $vacation_intervalTime = $this->GetValue('OperatingModePresetVacationIntervalTime'); // is only needed if "Interval" is selected - but pass always
             $vacation_activationPeriod = $this->GetValue('OperatingModePresetVacationActivationPeriod'); // is only needed if "Interval" is selected - but pass always
 
