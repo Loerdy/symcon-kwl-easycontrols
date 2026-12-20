@@ -118,6 +118,7 @@
             "DateTime object could not be created - timer is stopped": "DateTime-Objekt konnte nicht erstellt werden - Timer wird angehalten",
             "There was a problem collecting the basic data": "Es gab ein Problem beim Sammeln der Basis-Daten",
             "Collecting the data was aborted because the device is not reachable": "Das Sammeln der Daten wurde abgebrochen, weil die Anlage nicht erreichbar ist",
+            "Another fan level or operating mode command is still running - processing is canceled": "Ein anderer Befehl zu Lüfterstufe oder Betriebsart läuft noch - Bearbeitung wird abgebrochen",
             "day": "Tag",
             "days": "Tage",
             "hour": "Stunde",

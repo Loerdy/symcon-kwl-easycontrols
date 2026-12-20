@@ -48,6 +48,9 @@ class HELIOS extends IPSModule
     // Set by curl_GET/curl_POST when the device could not be reached (only valid within the current call)
     private $connectionFailed = false;
 
+    // Nesting depth of the write lock within the current call (see WriteLock_Enter)
+    private $writeLockDepth = 0;
+
 
     /**
      * Create (internal SDK function)
@@ -2175,6 +2178,45 @@ class HELIOS extends IPSModule
 
 
     /**
+     * WriteLock_Enter (fan level and operating mode commands consist of several write steps on the device;
+     * the lock keeps concurrent commands of the same instance from interleaving; nested calls of the
+     * public write functions within the same call only increase the nesting depth)
+     *
+     * @param $function
+     * @return bool
+     */
+    private function WriteLock_Enter($function)
+    {
+        if ($this->writeLockDepth > 0) {
+            $this->writeLockDepth++;
+            return true;
+        }
+
+        if (IPS_SemaphoreEnter('HELIOS_' . $this->InstanceID . '_Write', 30000) === false) {
+            $this->SendDebug($function, $this->Translate('ERROR') . ' // 0x0041 // ' . $this->Translate('Another fan level or operating mode command is still running - processing is canceled'), 0, KL_ERROR);
+            return false;
+        }
+
+        $this->writeLockDepth = 1;
+        return true;
+    }
+
+
+    /**
+     * WriteLock_Leave (counterpart to WriteLock_Enter)
+     *
+     * @return void
+     */
+    private function WriteLock_Leave()
+    {
+        $this->writeLockDepth--;
+        if ($this->writeLockDepth === 0) {
+            IPS_SemaphoreLeave('HELIOS_' . $this->InstanceID . '_Write');
+        }
+    }
+
+
+    /**
      * Timer_Control (stop timer, start timer in the set interval, handle timer call and call corresponding function)
      *
      * @param string $TimerName
@@ -3168,30 +3210,38 @@ class HELIOS extends IPSModule
 
     public function FanLevel_Set(int $fanlevel)
     {
-        // Limits not yet buffered (e.g. BasicInit failed at startup) - determine them now
-        if (($this->GetBuffer('FanLevelMIN') === '') || ($this->GetBuffer('FanLevelMAX') === '')) {
-            $this->FanLevel_Range_Determine();
-        }
-        if ($this->GetBuffer('FanLevelMAX') === '') {
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0038 // ' . $this->Translate('The largest permissible fan level could not be determined'), 0, KL_ERROR);
+        if ($this->WriteLock_Enter(__FUNCTION__) === false) {
             return false;
         }
 
-        $FanLevelMIN = (int)$this->GetBuffer('FanLevelMIN');
-        $FanLevelMAX = (int)$this->GetBuffer('FanLevelMAX');
+        try {
+            // Limits not yet buffered (e.g. BasicInit failed at startup) - determine them now
+            if (($this->GetBuffer('FanLevelMIN') === '') || ($this->GetBuffer('FanLevelMAX') === '')) {
+                $this->FanLevel_Range_Determine();
+            }
+            if ($this->GetBuffer('FanLevelMAX') === '') {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0038 // ' . $this->Translate('The largest permissible fan level could not be determined'), 0, KL_ERROR);
+                return false;
+            }
 
-        if (($fanlevel >= $FanLevelMIN) && ($fanlevel <= $FanLevelMAX)) {
-            $this->FanLevel_Period_Stop();
-            $this->SetValue_IfDifferent('FanLevel', $fanlevel);
-            $this->OperatingMode_Set('manu');
-            IPS_Sleep(2000);
-            $result_fanlevel = $this->FunctionHelperSET('v00102', $fanlevel);
-            $this->Timer_Control('GetAfterSet', 1);
-            return $result_fanlevel;
+            $FanLevelMIN = (int)$this->GetBuffer('FanLevelMIN');
+            $FanLevelMAX = (int)$this->GetBuffer('FanLevelMAX');
+
+            if (($fanlevel >= $FanLevelMIN) && ($fanlevel <= $FanLevelMAX)) {
+                $this->FanLevel_Period_Stop();
+                $this->SetValue_IfDifferent('FanLevel', $fanlevel);
+                $this->OperatingMode_Set('manu');
+                IPS_Sleep(2000);
+                $result_fanlevel = $this->FunctionHelperSET('v00102', $fanlevel);
+                $this->Timer_Control('GetAfterSet', 1);
+                return $result_fanlevel;
+            }
+
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0034 // ' . $this->Translate('The defined fan level is lower than the minimum allowed fan level or higher than the maximum possible fan level - processing is aborted') . ' // ' . $this->Translate('Defined fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $FanLevelMIN . '-' . $FanLevelMAX, 0, KL_ERROR);
+            return false;
+        } finally {
+            $this->WriteLock_Leave();
         }
-
-        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0034 // ' . $this->Translate('The defined fan level is lower than the minimum allowed fan level or higher than the maximum possible fan level - processing is aborted') . ' // ' . $this->Translate('Defined fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $FanLevelMIN . '-' . $FanLevelMAX, 0, KL_ERROR);
-        return false;
     }
 
 
@@ -3209,36 +3259,44 @@ class HELIOS extends IPSModule
 
     public function FanLevel_SetForPeriod(int $fanlevel, int $minutes)
     {
-        // Limits not yet buffered (e.g. BasicInit failed at startup) - determine them now
-        if (($this->GetBuffer('FanLevelMIN') === '') || ($this->GetBuffer('FanLevelMAX') === '')) {
-            $this->FanLevel_Range_Determine();
-        }
-        if ($this->GetBuffer('FanLevelMAX') === '') {
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0038 // ' . $this->Translate('The largest permissible fan level could not be determined'), 0, KL_ERROR);
+        if ($this->WriteLock_Enter(__FUNCTION__) === false) {
             return false;
         }
 
-        $FanLevelMIN = (int)$this->GetBuffer('FanLevelMIN');
-        $FanLevelMAX = (int)$this->GetBuffer('FanLevelMAX');
+        try {
+            // Limits not yet buffered (e.g. BasicInit failed at startup) - determine them now
+            if (($this->GetBuffer('FanLevelMIN') === '') || ($this->GetBuffer('FanLevelMAX') === '')) {
+                $this->FanLevel_Range_Determine();
+            }
+            if ($this->GetBuffer('FanLevelMAX') === '') {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0038 // ' . $this->Translate('The largest permissible fan level could not be determined'), 0, KL_ERROR);
+                return false;
+            }
 
-        if (($fanlevel >= $FanLevelMIN) && ($fanlevel <= $FanLevelMAX)) {
-            $this->SetValue_IfDifferent('FanLevel', $fanlevel);
-            $this->OperatingMode_Set('manu');
+            $FanLevelMIN = (int)$this->GetBuffer('FanLevelMIN');
+            $FanLevelMAX = (int)$this->GetBuffer('FanLevelMAX');
 
-            IPS_Sleep(2000);
+            if (($fanlevel >= $FanLevelMIN) && ($fanlevel <= $FanLevelMAX)) {
+                $this->SetValue_IfDifferent('FanLevel', $fanlevel);
+                $this->OperatingMode_Set('manu');
 
-            $result_fanlevel = $this->FunctionHelperSET('v00102', $fanlevel);
-            // Start timer with for given period
-            $this->SetBuffer('FanLevel_Period_Seconds', (string)($minutes * 60));
-            $this->Timer_Control('FanLevel_Period', 1);
+                IPS_Sleep(2000);
 
-            $this->Timer_Control('GetAfterSet', 1);
+                $result_fanlevel = $this->FunctionHelperSET('v00102', $fanlevel);
+                // Start timer with for given period
+                $this->SetBuffer('FanLevel_Period_Seconds', (string)($minutes * 60));
+                $this->Timer_Control('FanLevel_Period', 1);
 
-            return $result_fanlevel;
+                $this->Timer_Control('GetAfterSet', 1);
+
+                return $result_fanlevel;
+            }
+
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0034 // ' . $this->Translate('The defined fan level is lower than the minimum allowed fan level or higher than the maximum possible fan level - processing is aborted') . ' // ' . $this->Translate('Defined fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $FanLevelMIN . '-' . $FanLevelMAX, 0, KL_ERROR);
+            return false;
+        } finally {
+            $this->WriteLock_Leave();
         }
-
-        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0034 // ' . $this->Translate('The defined fan level is lower than the minimum allowed fan level or higher than the maximum possible fan level - processing is aborted') . ' // ' . $this->Translate('Defined fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $FanLevelMIN . '-' . $FanLevelMAX, 0, KL_ERROR);
-        return false;
     }
 
 
@@ -3525,61 +3583,69 @@ class HELIOS extends IPSModule
 
     public function OperatingMode_Party_Set(bool $activate, int $fanlevel, int $duration)
     {
-        $vID_Duration = 'v00091';
-        $vID_FanLevel = 'v00092';
-        $vID_Mode = 'v00094';
+        if ($this->WriteLock_Enter(__FUNCTION__) === false) {
+            return false;
+        }
 
-        // Deactivate mode?
-        if ($activate === false) {
-            $postData = $vID_Duration . '=0&' . $vID_Mode . '=0';
+        try {
+            $vID_Duration = 'v00091';
+            $vID_FanLevel = 'v00092';
+            $vID_Mode = 'v00094';
+
+            // Deactivate mode?
+            if ($activate === false) {
+                $postData = $vID_Duration . '=0&' . $vID_Mode . '=0';
+                $this->FanLevel_Period_Stop();
+                $result = $this->FunctionHelperSETcustom('party.htm', $postData);
+                $this->Timer_Control('GetAfterSet', 1);
+
+                return $result;
+            }
+
+            // Is another mode active that has to be stopped first?
+            $currentMode = $this->OperatingMode_GetInternal(false);
+            if (($currentMode === 3) || ($currentMode === 4)) {
+                $this->OperatingMode_Cancel($currentMode);
+            }
+
+            // Determine smallest permitted fan level
+            $fanLevelMIN = $this->GetBuffer('FanLevelMIN');
+            if ($fanLevelMIN === '') {
+                $dataMIN = $this->System_FanLevelMin_Get();
+                if ($dataMIN === NULL) {
+                    $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0019 // ' . $this->Translate('The smallest permitted fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($dataMIN), 0, KL_ERROR);
+                    return false;
+                }
+                $fanLevelMIN = (int)$dataMIN;
+            }
+
+            // Determine largest permitted fan level
+            $fanLevelMAX = $this->GetBuffer('FanLevelMAX');
+            if ($fanLevelMAX === '') {
+                $fanDataAR = $this->FanLevel_Range_Determine();
+                if ((is_array($fanDataAR) === false) || (array_key_exists('max', $fanDataAR) === false)) {
+                    $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0020 // ' . $this->Translate('The largest permissible fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($fanDataAR), 0, KL_ERROR);
+                    return false;
+                }
+                $fanLevelMAX = $fanDataAR['max'];
+            }
+
+            // Check for valid parameters
+            if (($fanlevel < $fanLevelMIN) || ($fanlevel > $fanLevelMAX) || ($duration > 180) || ($duration < 5)) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0021 // ' . $this->Translate('Invalid parameter value') . ' // ' . $this->Translate('Fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $fanLevelMIN . '-' . $fanLevelMAX . ' // ' . $this->Translate('Duration') . ' = ' . $duration . ' // ' . $this->Translate('Duration (min-max)') . ' = 5-180', 0, KL_ERROR);
+                return false;
+            }
+
+            // Activate mode
+            $postData = $vID_FanLevel . '=' . $fanlevel . '&' . $vID_Duration . '=' . $duration . '&' . $vID_Mode . '=1';
             $this->FanLevel_Period_Stop();
             $result = $this->FunctionHelperSETcustom('party.htm', $postData);
             $this->Timer_Control('GetAfterSet', 1);
 
             return $result;
+        } finally {
+            $this->WriteLock_Leave();
         }
-
-        // Is another mode active that has to be stopped first?
-        $currentMode = $this->OperatingMode_GetInternal(false);
-        if (($currentMode === 3) || ($currentMode === 4)) {
-            $this->OperatingMode_Cancel($currentMode);
-        }
-
-        // Determine smallest permitted fan level
-        $fanLevelMIN = $this->GetBuffer('FanLevelMIN');
-        if ($fanLevelMIN === '') {
-            $dataMIN = $this->System_FanLevelMin_Get();
-            if ($dataMIN === NULL) {
-                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0019 // ' . $this->Translate('The smallest permitted fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($dataMIN), 0, KL_ERROR);
-                return false;
-            }
-            $fanLevelMIN = (int)$dataMIN;
-        }
-
-        // Determine largest permitted fan level
-        $fanLevelMAX = $this->GetBuffer('FanLevelMAX');
-        if ($fanLevelMAX === '') {
-            $fanDataAR = $this->FanLevel_Range_Determine();
-            if ((is_array($fanDataAR) === false) || (array_key_exists('max', $fanDataAR) === false)) {
-                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0020 // ' . $this->Translate('The largest permissible fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($fanDataAR), 0, KL_ERROR);
-                return false;
-            }
-            $fanLevelMAX = $fanDataAR['max'];
-        }
-
-        // Check for valid parameters
-        if (($fanlevel < $fanLevelMIN) || ($fanlevel > $fanLevelMAX) || ($duration > 180) || ($duration < 5)) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0021 // ' . $this->Translate('Invalid parameter value') . ' // ' . $this->Translate('Fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $fanLevelMIN . '-' . $fanLevelMAX . ' // ' . $this->Translate('Duration') . ' = ' . $duration . ' // ' . $this->Translate('Duration (min-max)') . ' = 5-180', 0, KL_ERROR);
-            return false;
-        }
-
-        // Activate mode
-        $postData = $vID_FanLevel . '=' . $fanlevel . '&' . $vID_Duration . '=' . $duration . '&' . $vID_Mode . '=1';
-        $this->FanLevel_Period_Stop();
-        $result = $this->FunctionHelperSETcustom('party.htm', $postData);
-        $this->Timer_Control('GetAfterSet', 1);
-
-        return $result;
     }
 
 
@@ -3640,108 +3706,124 @@ class HELIOS extends IPSModule
 
     public function OperatingMode_Set(string $value)
     {
-        $mode_lowercase = strtolower($value);
-        $mode_int = (int)$value;
-        if (($mode_lowercase === 'man') || ($mode_lowercase === 'manu') || ($mode_lowercase === 'manual') || ($mode_lowercase === 'manuell') || ($mode_int === 1)) {
-            $mode = 1;
-        } else {
-            $mode = 0;
+        if ($this->WriteLock_Enter(__FUNCTION__) === false) {
+            return false;
         }
 
-        $this->FanLevel_Period_Stop();
-        $this->SetValue_IfDifferent('OperatingMode', $mode);
+        try {
+            $mode_lowercase = strtolower($value);
+            $mode_int = (int)$value;
+            if (($mode_lowercase === 'man') || ($mode_lowercase === 'manu') || ($mode_lowercase === 'manual') || ($mode_lowercase === 'manuell') || ($mode_int === 1)) {
+                $mode = 1;
+            } else {
+                $mode = 0;
+            }
 
-        // Is another mode active that has to be stopped first?
-        $currentMode = $this->OperatingMode_GetInternal(false);
-        if (($currentMode === 2) || ($currentMode === 3) || ($currentMode === 4)) {
-            $this->OperatingMode_Cancel($currentMode);
+            $this->FanLevel_Period_Stop();
+            $this->SetValue_IfDifferent('OperatingMode', $mode);
+
+            // Is another mode active that has to be stopped first?
+            $currentMode = $this->OperatingMode_GetInternal(false);
+            if (($currentMode === 2) || ($currentMode === 3) || ($currentMode === 4)) {
+                $this->OperatingMode_Cancel($currentMode);
+            }
+
+            $this->Timer_Control('GetAfterSet', 1);
+
+            return $this->FunctionHelperSET('v00101', $mode);
+        } finally {
+            $this->WriteLock_Leave();
         }
-
-        $this->Timer_Control('GetAfterSet', 1);
-
-        return $this->FunctionHelperSET('v00101', $mode);
     }
 
 
     public function OperatingMode_Vacation_Set(int $program, int $fanlevel, string $dateStart, string $dateEnd, int $intervalTime, int $activationPeriod)
     {
-        $vID_Mode = 'v00601';
-        $vID_FanLevel = 'v00602';
-        $vID_DateStart = 'v00603';
-        $vID_DateEnd = 'v00604';
-        $vID_IntervalTime = 'v00605';
-        $vID_activationPeriod = 'v00606';
+        if ($this->WriteLock_Enter(__FUNCTION__) === false) {
+            return false;
+        }
 
-        // Deactivate mode?
-        if ($program === 0) {
-            $postData = $vID_Mode . '=0';
+        try {
+            $vID_Mode = 'v00601';
+            $vID_FanLevel = 'v00602';
+            $vID_DateStart = 'v00603';
+            $vID_DateEnd = 'v00604';
+            $vID_IntervalTime = 'v00605';
+            $vID_activationPeriod = 'v00606';
+
+            // Deactivate mode?
+            if ($program === 0) {
+                $postData = $vID_Mode . '=0';
+                $this->FanLevel_Period_Stop();
+                $result = $this->FunctionHelperSETcustom('urlaub.htm', $postData);
+                $this->Timer_Control('GetAfterSet', 1);
+
+                return $result;
+            }
+
+            // Is another mode active that has to be stopped first?
+            $currentMode = $this->OperatingMode_GetInternal(false);
+            if (($currentMode === 2) || ($currentMode === 3)) {
+                $this->OperatingMode_Cancel($currentMode);
+            }
+
+            // Check date start
+            if ($this->DateFormat_Check($dateStart) === false) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0022 // ' . $this->Translate('The entered date (start) is invalid or in the wrong format - valid format is ') . $this->DateFormat_Expected() . ' // ' . $this->Translate('Date entered') . ' = ' . $this->DataToString($dateStart), 0, KL_ERROR);
+                return false;
+            }
+
+            // Check date end
+            if ($this->DateFormat_Check($dateEnd) === false) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0023 // ' . $this->Translate('The entered date (end) is invalid or in the wrong format - valid format is ') . $this->DateFormat_Expected() . ' // ' . $this->Translate('Date entered') . ' = ' . $this->DataToString($dateEnd), 0, KL_ERROR);
+                return false;
+            }
+
+            // Determine smallest permitted fan level
+            $fanLevelMIN = $this->GetBuffer('FanLevelMIN');
+            if ($fanLevelMIN === '') {
+                $dataMIN = $this->System_FanLevelMin_Get();
+                if ($dataMIN === NULL) {
+                    $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0024 // ' . $this->Translate('The smallest permitted fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($dataMIN), 0, KL_ERROR);
+                    return false;
+                }
+                $fanLevelMIN = (int)$dataMIN;
+            }
+
+            // Determine largest permitted fan level
+            $fanLevelMAX = $this->GetBuffer('FanLevelMAX');
+            if ($fanLevelMAX === '') {
+                $fanDataAR = $this->FanLevel_Range_Determine();
+                if ((is_array($fanDataAR) === false) || (array_key_exists('max', $fanDataAR) === false)) {
+                    $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0025 // ' . $this->Translate('The largest permissible fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($fanDataAR), 0, KL_ERROR);
+                    return false;
+                }
+                $fanLevelMAX = $fanDataAR['max'];
+            }
+
+            // Check for valid parameters
+            if (($program < 0) || ($program > 2) || ($fanlevel < $fanLevelMIN) || ($fanlevel > $fanLevelMAX) || ($intervalTime < 1) || ($intervalTime > 24) || ($activationPeriod < 5) || ($activationPeriod > 300)) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0026 // ' . $this->Translate('Invalid parameter value') . ' // ' . $this->Translate('Program') . ' = ' . $program . ' // ' . $this->Translate('Program (min-max)') . ' = 0-2 // ' . $this->Translate('Fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $fanLevelMIN . '-' . $fanLevelMAX . ' // ' . $this->Translate('Interval time') . ' = ' . $intervalTime . ' // ' . $this->Translate('Interval time (min-max)') . ' = 1-24' . ' // ' . $this->Translate('On time') . ' = ' . $activationPeriod . ' // ' . $this->Translate('On time (min-max)') . ' = 5-300', 0, KL_ERROR);
+                return false;
+            }
+
+            // Activate mode
+            $postData = '';
+            if ($program === 1) {
+                $postData = $vID_Mode . '=1&' . $vID_FanLevel . '=' . $fanlevel . '&' . $vID_DateStart . '=' . $dateStart . '&' . $vID_DateEnd . '=' . $dateEnd . '&' . $vID_IntervalTime . '=' . $intervalTime . '&' . $vID_activationPeriod . '=' . $activationPeriod . '&v01050=2&v01051=2';
+            } elseif ($program === 2) {
+                $aw_IntervalTime = $this->FunctionHelperGET($vID_IntervalTime, __FUNCTION__, true);
+                $aw_ActivationPeriod = $this->FunctionHelperGET($vID_activationPeriod, __FUNCTION__, true);
+                $postData = $vID_Mode . '=2&' . $vID_FanLevel . '=' . $fanlevel . '&' . $vID_DateStart . '=' . $dateStart . '&' . $vID_DateEnd . '=' . $dateEnd . '&' . $vID_IntervalTime . '=' . $aw_IntervalTime . '&' . $vID_activationPeriod . '=' . $aw_ActivationPeriod . '&v01050=2&v01051=2';
+            }
             $this->FanLevel_Period_Stop();
             $result = $this->FunctionHelperSETcustom('urlaub.htm', $postData);
             $this->Timer_Control('GetAfterSet', 1);
 
             return $result;
+        } finally {
+            $this->WriteLock_Leave();
         }
-
-        // Is another mode active that has to be stopped first?
-        $currentMode = $this->OperatingMode_GetInternal(false);
-        if (($currentMode === 2) || ($currentMode === 3)) {
-            $this->OperatingMode_Cancel($currentMode);
-        }
-
-        // Check date start
-        if ($this->DateFormat_Check($dateStart) === false) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0022 // ' . $this->Translate('The entered date (start) is invalid or in the wrong format - valid format is ') . $this->DateFormat_Expected() . ' // ' . $this->Translate('Date entered') . ' = ' . $this->DataToString($dateStart), 0, KL_ERROR);
-            return false;
-        }
-
-        // Check date end
-        if ($this->DateFormat_Check($dateEnd) === false) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0023 // ' . $this->Translate('The entered date (end) is invalid or in the wrong format - valid format is ') . $this->DateFormat_Expected() . ' // ' . $this->Translate('Date entered') . ' = ' . $this->DataToString($dateEnd), 0, KL_ERROR);
-            return false;
-        }
-
-        // Determine smallest permitted fan level
-        $fanLevelMIN = $this->GetBuffer('FanLevelMIN');
-        if ($fanLevelMIN === '') {
-            $dataMIN = $this->System_FanLevelMin_Get();
-            if ($dataMIN === NULL) {
-                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0024 // ' . $this->Translate('The smallest permitted fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($dataMIN), 0, KL_ERROR);
-                return false;
-            }
-            $fanLevelMIN = (int)$dataMIN;
-        }
-
-        // Determine largest permitted fan level
-        $fanLevelMAX = $this->GetBuffer('FanLevelMAX');
-        if ($fanLevelMAX === '') {
-            $fanDataAR = $this->FanLevel_Range_Determine();
-            if ((is_array($fanDataAR) === false) || (array_key_exists('max', $fanDataAR) === false)) {
-                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0025 // ' . $this->Translate('The largest permissible fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($fanDataAR), 0, KL_ERROR);
-                return false;
-            }
-            $fanLevelMAX = $fanDataAR['max'];
-        }
-
-        // Check for valid parameters
-        if (($program < 0) || ($program > 2) || ($fanlevel < $fanLevelMIN) || ($fanlevel > $fanLevelMAX) || ($intervalTime < 1) || ($intervalTime > 24) || ($activationPeriod < 5) || ($activationPeriod > 300)) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0026 // ' . $this->Translate('Invalid parameter value') . ' // ' . $this->Translate('Program') . ' = ' . $program . ' // ' . $this->Translate('Program (min-max)') . ' = 0-2 // ' . $this->Translate('Fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $fanLevelMIN . '-' . $fanLevelMAX . ' // ' . $this->Translate('Interval time') . ' = ' . $intervalTime . ' // ' . $this->Translate('Interval time (min-max)') . ' = 1-24' . ' // ' . $this->Translate('On time') . ' = ' . $activationPeriod . ' // ' . $this->Translate('On time (min-max)') . ' = 5-300', 0, KL_ERROR);
-            return false;
-        }
-
-        // Activate mode
-        $postData = '';
-        if ($program === 1) {
-            $postData = $vID_Mode . '=1&' . $vID_FanLevel . '=' . $fanlevel . '&' . $vID_DateStart . '=' . $dateStart . '&' . $vID_DateEnd . '=' . $dateEnd . '&' . $vID_IntervalTime . '=' . $intervalTime . '&' . $vID_activationPeriod . '=' . $activationPeriod . '&v01050=2&v01051=2';
-        } elseif ($program === 2) {
-            $aw_IntervalTime = $this->FunctionHelperGET($vID_IntervalTime, __FUNCTION__, true);
-            $aw_ActivationPeriod = $this->FunctionHelperGET($vID_activationPeriod, __FUNCTION__, true);
-            $postData = $vID_Mode . '=2&' . $vID_FanLevel . '=' . $fanlevel . '&' . $vID_DateStart . '=' . $dateStart . '&' . $vID_DateEnd . '=' . $dateEnd . '&' . $vID_IntervalTime . '=' . $aw_IntervalTime . '&' . $vID_activationPeriod . '=' . $aw_ActivationPeriod . '&v01050=2&v01051=2';
-        }
-        $this->FanLevel_Period_Stop();
-        $result = $this->FunctionHelperSETcustom('urlaub.htm', $postData);
-        $this->Timer_Control('GetAfterSet', 1);
-
-        return $result;
     }
 
 
@@ -3803,61 +3885,69 @@ class HELIOS extends IPSModule
 
     public function OperatingMode_Whisper_Set(bool $activate, int $fanlevel, int $duration)
     {
-        $vID_Duration = 'v00096';
-        $vID_FanLevel = 'v00097';
-        $vID_Mode = 'v00099';
+        if ($this->WriteLock_Enter(__FUNCTION__) === false) {
+            return false;
+        }
 
-        // Deactivate mode?
-        if ($activate === false) {
-            $postData = $vID_Duration . '=0&' . $vID_Mode . '=0';
+        try {
+            $vID_Duration = 'v00096';
+            $vID_FanLevel = 'v00097';
+            $vID_Mode = 'v00099';
+
+            // Deactivate mode?
+            if ($activate === false) {
+                $postData = $vID_Duration . '=0&' . $vID_Mode . '=0';
+                $this->FanLevel_Period_Stop();
+                $result = $this->FunctionHelperSETcustom('ruhe.htm', $postData);
+                $this->Timer_Control('GetAfterSet', 1);
+
+                return $result;
+            }
+
+            // Is another mode active that has to be stopped first?
+            $currentMode = $this->OperatingMode_GetInternal(false);
+            if (($currentMode === 2) || ($currentMode === 4)) {
+                $this->OperatingMode_Cancel($currentMode);
+            }
+
+            // Determine smallest permitted fan level
+            $fanLevelMIN = $this->GetBuffer('FanLevelMIN');
+            if ($fanLevelMIN === '') {
+                $dataMIN = $this->System_FanLevelMin_Get();
+                if ($dataMIN === NULL) {
+                    $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0016 // ' . $this->Translate('The smallest permitted fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($dataMIN), 0, KL_ERROR);
+                    return false;
+                }
+                $fanLevelMIN = (int)$dataMIN;
+            }
+
+            // Determine largest permitted fan level
+            $fanLevelMAX = $this->GetBuffer('FanLevelMAX');
+            if ($fanLevelMAX === '') {
+                $fanDataAR = $this->FanLevel_Range_Determine();
+                if ((is_array($fanDataAR) === false) || (array_key_exists('max', $fanDataAR) === false)) {
+                    $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0017 // ' . $this->Translate('The largest permissible fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($fanDataAR), 0, KL_ERROR);
+                    return false;
+                }
+                $fanLevelMAX = $fanDataAR['max'];
+            }
+
+            // Check for valid parameters
+            if (($fanlevel < $fanLevelMIN) || ($fanlevel > $fanLevelMAX) || ($duration > 180) || ($duration < 5)) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0018 // ' . $this->Translate('Invalid parameter value') . ' // ' . $this->Translate('Fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $fanLevelMIN . '-' . $fanLevelMAX . ' // ' . $this->Translate('Duration') . ' = ' . $duration . ' // ' . $this->Translate('Duration (min-max)') . ' = 5-180', 0, KL_ERROR);
+                return false;
+            }
+
+            // Activate mode
+            $postData = $vID_FanLevel . '=' . $fanlevel . '&' . $vID_Duration . '=' . $duration . '&' . $vID_Mode . '=1';
             $this->FanLevel_Period_Stop();
             $result = $this->FunctionHelperSETcustom('ruhe.htm', $postData);
             $this->Timer_Control('GetAfterSet', 1);
 
             return $result;
+        } finally {
+            $this->WriteLock_Leave();
         }
-
-        // Is another mode active that has to be stopped first?
-        $currentMode = $this->OperatingMode_GetInternal(false);
-        if (($currentMode === 2) || ($currentMode === 4)) {
-            $this->OperatingMode_Cancel($currentMode);
-        }
-
-        // Determine smallest permitted fan level
-        $fanLevelMIN = $this->GetBuffer('FanLevelMIN');
-        if ($fanLevelMIN === '') {
-            $dataMIN = $this->System_FanLevelMin_Get();
-            if ($dataMIN === NULL) {
-                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0016 // ' . $this->Translate('The smallest permitted fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($dataMIN), 0, KL_ERROR);
-                return false;
-            }
-            $fanLevelMIN = (int)$dataMIN;
-        }
-
-        // Determine largest permitted fan level
-        $fanLevelMAX = $this->GetBuffer('FanLevelMAX');
-        if ($fanLevelMAX === '') {
-            $fanDataAR = $this->FanLevel_Range_Determine();
-            if ((is_array($fanDataAR) === false) || (array_key_exists('max', $fanDataAR) === false)) {
-                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0017 // ' . $this->Translate('The largest permissible fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($fanDataAR), 0, KL_ERROR);
-                return false;
-            }
-            $fanLevelMAX = $fanDataAR['max'];
-        }
-
-        // Check for valid parameters
-        if (($fanlevel < $fanLevelMIN) || ($fanlevel > $fanLevelMAX) || ($duration > 180) || ($duration < 5)) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0018 // ' . $this->Translate('Invalid parameter value') . ' // ' . $this->Translate('Fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $fanLevelMIN . '-' . $fanLevelMAX . ' // ' . $this->Translate('Duration') . ' = ' . $duration . ' // ' . $this->Translate('Duration (min-max)') . ' = 5-180', 0, KL_ERROR);
-            return false;
-        }
-
-        // Activate mode
-        $postData = $vID_FanLevel . '=' . $fanlevel . '&' . $vID_Duration . '=' . $duration . '&' . $vID_Mode . '=1';
-        $this->FanLevel_Period_Stop();
-        $result = $this->FunctionHelperSETcustom('ruhe.htm', $postData);
-        $this->Timer_Control('GetAfterSet', 1);
-
-        return $result;
     }
 
 
