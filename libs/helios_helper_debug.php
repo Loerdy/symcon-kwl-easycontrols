@@ -43,11 +43,7 @@ trait HeliosHelperDebug
                 parent::SendDebug($messageTitle . ':' . $Key, $DebugData, 0);
 
                 if ($logMessageType !== 99) {
-                    if (IPS_GetKernelVersion() >= 5.0) {
-                        $this->LogMessage($deviceIP . ' // ' . $messageTitle . ':' . $Key . ' // ' . $DebugData, $logMessageType);
-                    } else {
-                        IPS_LogMessage($deviceIP . ' // ' . $messageTitle . ':' . $Key, $DebugData);
-                    }
+                    $this->LogMessage($deviceIP . ' // ' . $messageTitle . ':' . $Key . ' // ' . $DebugData, $logMessageType);
                 }
 
             }
@@ -56,43 +52,27 @@ trait HeliosHelperDebug
                 parent::SendDebug($messageTitle . ':' . $Key, $DebugData, 0);
 
                 if ($logMessageType !== 99) {
-                    if (IPS_GetKernelVersion() >= 5.0) {
-                        $this->LogMessage($deviceIP . ' // ' . $messageTitle . ':' . $Key . ' // ' . $DebugData, $logMessageType);
-                    } else {
-                        IPS_LogMessage($deviceIP . ' // ' . $messageTitle . ':' . $Key, $DebugData);
-                    }
+                    $this->LogMessage($deviceIP . ' // ' . $messageTitle . ':' . $Key . ' // ' . $DebugData, $logMessageType);
                 }
             }
         } elseif (is_bool($messageText)) {
             parent::SendDebug($messageTitle, $this->DataToString($messageText), 0);
 
             if ($logMessageType !== 99) {
-                if (IPS_GetKernelVersion() >= 5.0) {
-                    $this->LogMessage($deviceIP . ' // ' . $messageTitle . ' // ' . $messageText, $logMessageType);
-                } else {
-                    IPS_LogMessage($deviceIP . ' // ' . $messageTitle, $messageText);
-                }
+                $this->LogMessage($deviceIP . ' // ' . $messageTitle . ' // ' . $messageText, $logMessageType);
             }
         } else {
             if (IPS_GetKernelRunlevel() === KR_READY) {
                 parent::SendDebug($messageTitle, $this->DataToString($messageText), (int)$messageFormat);
 
                 if ($logMessageType !== 99) {
-                    if (IPS_GetKernelVersion() >= 5.0) {
-                        $this->LogMessage($deviceIP . ' // ' . $messageTitle . ' // ' . $messageText, $logMessageType);
-                    } else {
-                        IPS_LogMessage($deviceIP . ' // ' . $messageTitle, $messageText);
-                    }
+                    $this->LogMessage($deviceIP . ' // ' . $messageTitle . ' // ' . $messageText, $logMessageType);
                 }
             } else {
-                if (IPS_GetKernelVersion() >= 5.0) {
-                    if ($logMessageType !== 99) {
-                        $this->LogMessage($deviceIP . ' // ' . $messageTitle . ' // ' . $messageText, $logMessageType);
-                    } else {
-                        $this->LogMessage($deviceIP . ' // ' . $messageTitle . ' // ' . $messageText, KL_MESSAGE);
-                    }
+                if ($logMessageType !== 99) {
+                    $this->LogMessage($deviceIP . ' // ' . $messageTitle . ' // ' . $messageText, $logMessageType);
                 } else {
-                    IPS_LogMessage($deviceIP . ' // ' . $messageTitle, $messageText);
+                    $this->LogMessage($deviceIP . ' // ' . $messageTitle . ' // ' . $messageText, KL_MESSAGE);
                 }
             }
         }
