@@ -317,17 +317,17 @@ Readout of the remaining time of the current short program. An integer value in 
 Set the current operating mode of the connected system. Valid values for $mode are "auto" or "manu".<br><br>
 
 ```php
-    HELIOS_OperatingMode_Vacation_Set(int $InstanceID, bool $activate, int $program, int $fanlevel, string $dateStart, string $dateEnd, int $intervalTime, int $activationPeriod);
+    HELIOS_OperatingMode_Vacation_Set(int $InstanceID, int $program, int $fanlevel, string $dateStart, string $dateEnd, int $intervalTime, int $activationPeriod);
 ```
 Function to de/activate the short program "Vacation mode".<br>
-If FALSE is passed in the parameter $active, vacation mode is cancelled and the system switches to the "Automatic" operating mode.
-If the $activate parameter is set to TRUE, the following parameters must be specified:<br>
+If 0 is passed for $program, vacation mode is cancelled and the system switches to the "Automatic" operating mode. The other parameters must still be passed but are not evaluated.<br>
+To activate, the following values apply:<br>
 - program = 0 Off, 1 Interval, 2 Constant
 - fanlevel = 0/1 to 4 (respecting the minimum allowed fan level)
 - dateStart = DD.MM.YYYY or MM.DD.YYYY or YYYY.MM.DD (depending on setting in easyControls UI)
 - dateEnd = DD.MM.YYYY or MM.DD.YYYY or YYYY.MM.DD (depending on setting in easyControls UI)
-- intervalTime = 1 to 24 hours (only necessary/available for "program 1")
-- activationPeriod = 5 to 300 minutes (only necessary/available for "program 1")<br><br>
+- intervalTime = 1 to 24 hours (only takes effect for "program 1", but must always be within the valid range)
+- activationPeriod = 5 to 300 minutes (only takes effect for "program 1", but must always be within the valid range)<br><br>
 
 ```php
     HELIOS_OperatingMode_Vacation_SetWithPresets(int $InstanceID);

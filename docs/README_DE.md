@@ -317,17 +317,17 @@ Auslesen der Restlaufzeit des aktuellen Kurzprogrammes. Zurückgegeben wird ein 
 Setzen der aktuellen Betriebsart der verbundenen Anlage. Gültige Werte für $mode sind "auto" oder "manu".<br><br>
 
 ```php
-    HELIOS_OperatingMode_Vacation_Set(int $InstanceID, bool $activate, int $program, int $fanlevel, string $dateStart, string $dateEnd, int $intervalTime, int $activationPeriod);
+    HELIOS_OperatingMode_Vacation_Set(int $InstanceID, int $program, int $fanlevel, string $dateStart, string $dateEnd, int $intervalTime, int $activationPeriod);
 ```
 Funktion zum De/aktivieren des Kurzprogramm "Urlaubsbetrieb".<br>
-Wird beim Parameter $active FALSE übergeben, dann wird der Urlaubsbetrieb beendet und die Anlage auf die Betriebsart "Automatisch" gestellt.<br>
-Setzt man den Parameter $activate auf TRUE, dann müssen die folgenden Parameter mit angegeben werden:<br>
+Wird für $program der Wert 0 übergeben, dann wird der Urlaubsbetrieb beendet und die Anlage auf die Betriebsart "Automatisch" gestellt. Die übrigen Parameter müssen dabei angegeben werden, werden aber nicht ausgewertet.<br>
+Zum Aktivieren gelten folgende Werte:<br>
 - program = 0 Aus, 1 Intervall, 2 Konstant
 - fanlevel = 0/1 bis 4 (unter Beachtung der minimal erlaubten Lüfterstufe)
 - dateStart = DD.MM.YYYY oder MM.DD.YYYY oder YYYY.MM.DD (je nach Einstellung im easyControls UI)
 - dateEnd = DD.MM.YYYY oder MM.DD.YYYY oder YYYY.MM.DD (je nach Einstellung im easyControls UI)
-- intervalTime = 1 bis 24 Stunden (nur bei "program 1" notwendig/verfügbar)
-- activationPeriod = 5 bis 300 Minuten (nur bei "program 1" notwendig/verfügbar)<br><br>
+- intervalTime = 1 bis 24 Stunden (wirkt nur bei "program 1", muss aber immer im gültigen Bereich angegeben werden)
+- activationPeriod = 5 bis 300 Minuten (wirkt nur bei "program 1", muss aber immer im gültigen Bereich angegeben werden)<br><br>
 
 ```php
     HELIOS_OperatingMode_Vacation_SetWithPresets(int $InstanceID);
