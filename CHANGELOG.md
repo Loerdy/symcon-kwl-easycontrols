@@ -12,6 +12,8 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 
 ### Geändert
 
+- Variablenprofile (`HELIOS.*`) werden nicht mehr bei jedem Übernehmen der Einstellungen gelöscht und neu angelegt, sondern nur angelegt, wenn sie fehlen. Eigene Änderungen im Profileditor (z. B. Farben, Icons) bleiben erhalten. `HELIOS.FanLevel` (Lüfterstufen der Anlage) und `HELIOS.WeekProgram` (Programmnamen aus der Instanzkonfiguration) werden gezielt aktualisiert; dabei bleiben Icon und Farbe der einzelnen Einträge erhalten.
+- Beim Löschen der letzten Helios-Instanz werden die Variablenprofile nicht mehr gelöscht, da eigene Variablen oder Skripte sie weiter verwenden können.
 - Eigene Icons und ausgeblendete Variablen bleiben erhalten: Das Modul setzt Icon und Sichtbarkeit nur noch beim Anlegen einer Variable und nicht mehr bei jedem Übernehmen der Einstellungen oder Neustart von IP-Symcon.
 - Das Feld „Filter-Wechsel-Intervall (Monate)“ wurde aus dem Konfigurationsformular entfernt. Es hatte keine Wirkung; das Intervall wird in der Anlage gespeichert und über die Variable „Filter - Wechselintervall“ oder `HELIOS_Filter_ChangeInterval_Set` eingestellt. Ein gespeicherter Wert bleibt in der Instanzkonfiguration erhalten.
 - Die Test-Benachrichtigung (`HELIOS_Notification_Test`, Button „Test-Benachrichtigung senden“) hat jetzt den Titel „Helios easyControls // TEST“ und ist damit von einer echten Fehler-Benachrichtigung zu unterscheiden.

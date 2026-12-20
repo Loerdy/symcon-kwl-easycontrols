@@ -154,26 +154,7 @@ class HELIOS extends IPSModule
      */
     public function Destroy()
     {
-        if (IPS_GetKernelRunlevel() !== KR_READY) {
-            return parent::Destroy();
-        }
-
-        $removeVarProfiles = false;
-        $ModuleInstancesAR = IPS_GetInstanceListByModuleID('{889DFBC4-09A6-4D77-9928-738E5D494362}');
-        if (is_array($ModuleInstancesAR) && !array_key_exists('0', $ModuleInstancesAR)) {
-            $removeVarProfiles = true;
-        } else {
-            if ((is_array($ModuleInstancesAR) && !array_key_exists('1', $ModuleInstancesAR)) && ($ModuleInstancesAR[0] === $this->InstanceID)) {
-                $removeVarProfiles = true;
-            }
-        }
-        if ($removeVarProfiles === true) {
-            $VarProfilesAR = array('HELIOS.Bypass', 'HELIOS.CO2VOC.ppm', 'HELIOS.Days', 'HELIOS.DefrostState', 'HELIOS.ErrorNoYes', 'HELIOS.FanLevel', 'HELIOS.FanSpeedRPM', 'HELIOS.FanLevelPercent', 'HELIOS.Filter.Months', 'HELIOS.HeatRecoveryEfficiency', 'HELIOS.Mode', 'HELIOS.ModeDuration', 'HELIOS.ModeIntervalTime', 'HELIOS.ModeActivationPeriod', 'HELIOS.OperatingModeRemainingTime', 'HELIOS.ModeVacationProgram', 'HELIOS.OperatingHours', 'HELIOS.OperatingMode', 'HELIOS.PreAfterheater.Perc.Float', 'HELIOS.PreAfterheater.Perc.Int', 'HELIOS.PreAfterheaterState', 'HELIOS.RelativeHumidity', 'HELIOS.ResetAction', 'HELIOS.StateSwitch', 'HELIOS.Temperature.Indoor', 'HELIOS.Temperature.Outdoor', 'HELIOS.VOCCO2HUMControl', 'HELIOS.WeekProgram');
-            foreach ($VarProfilesAR as $VarProfileNameDEL) {
-                @IPS_DeleteVariableProfile($VarProfileNameDEL);
-            }
-        }
-
+        // Variable profiles are not deleted: other instances or the user's own variables and scripts may still use them
         parent::Destroy();
 
         return true;
@@ -2656,15 +2637,14 @@ class HELIOS extends IPSModule
     }
 
 
-    private function VariableProfiles_Create($overwrite = false)
+    /**
+     * VariableProfiles_Create (creates missing profiles; existing profiles are kept with the user's changes,
+     * only the device and configuration dependent profiles HELIOS.FanLevel and HELIOS.WeekProgram are updated)
+     *
+     * @param $update (true: update HELIOS.FanLevel and HELIOS.WeekProgram if they already exist)
+     */
+    private function VariableProfiles_Create($update = false)
     {
-        if ($overwrite === true) {
-            $VarProfilesAR = array('HELIOS.Bypass', 'HELIOS.CO2VOC.ppm', 'HELIOS.Days', 'HELIOS.DefrostState', 'HELIOS.ErrorNoYes', 'HELIOS.FanLevel', 'HELIOS.FanSpeedRPM', 'HELIOS.FanLevelPercent', 'HELIOS.Filter.Months', 'HELIOS.HeatRecoveryEfficiency', 'HELIOS.Mode', 'HELIOS.ModeDuration', 'HELIOS.ModeIntervalTime', 'HELIOS.ModeActivationPeriod', 'HELIOS.OperatingModeRemainingTime', 'HELIOS.ModeVacationProgram', 'HELIOS.OperatingHours', 'HELIOS.OperatingMode', 'HELIOS.PreAfterheater.Perc.Float', 'HELIOS.PreAfterheater.Perc.Int', 'HELIOS.PreAfterheaterState', 'HELIOS.RelativeHumidity', 'HELIOS.ResetAction', 'HELIOS.StateSwitch', 'HELIOS.Temperature.Indoor', 'HELIOS.Temperature.Outdoor', 'HELIOS.VOCCO2HUMControl', 'HELIOS.WeekProgram');
-            foreach ($VarProfilesAR as $VarProfilNameDEL) {
-                @IPS_DeleteVariableProfile($VarProfilNameDEL);
-            }
-        }
-
         $VarProfileName = 'HELIOS.Bypass';
         if (IPS_VariableProfileExists($VarProfileName) === false) {
             IPS_CreateVariableProfile($VarProfileName, 0);
@@ -2711,33 +2691,52 @@ class HELIOS extends IPSModule
         }
 
         $VarProfileName = 'HELIOS.FanLevel';
-        if (IPS_VariableProfileExists($VarProfileName) === false) {
+        $profileExists = IPS_VariableProfileExists($VarProfileName);
+        if (($profileExists === false) || ($update === true)) {
             $FanLevelRangeAR = $this->FanLevel_Range_Determine();
-            if ((is_array($FanLevelRangeAR) === true) && (@array_key_exists('max', $FanLevelRangeAR) && array_key_exists('min', $FanLevelRangeAR) === true) && (@array_key_exists('max', $FanLevelRangeAR))) {
-                $FanLevelMIN = $FanLevelRangeAR['min'];
-                $FanLevelMAX = $FanLevelRangeAR['max'];
-            } else {
+            if (is_array($FanLevelRangeAR) && array_key_exists('min', $FanLevelRangeAR) && array_key_exists('max', $FanLevelRangeAR)) {
+                $FanLevelMIN = (int)$FanLevelRangeAR['min'];
+                $FanLevelMAX = (int)$FanLevelRangeAR['max'];
+            } elseif ($profileExists === false) {
                 $FanLevelMIN = 0;
                 $FanLevelMAX = 4;
+            } else {
+                // Range of the device unknown - keep the existing profile unchanged
+                $FanLevelMIN = false;
+                $FanLevelMAX = false;
             }
 
-            IPS_CreateVariableProfile($VarProfileName, 1);
-            for ($flc = $FanLevelMIN; $flc <= $FanLevelMAX; $flc++) {
-                if ($flc === 0) {
-                    IPS_SetVariableProfileAssociation($VarProfileName, $flc, $flc . ' (' . $this->Translate('Off') . ')', '', -1);
-                } elseif ($flc === 1) {
-                    IPS_SetVariableProfileAssociation($VarProfileName, $flc, $flc . ' (' . $this->Translate('Moisture protection') . ')', '', -1);
-                } elseif ($flc === 2) {
-                    IPS_SetVariableProfileAssociation($VarProfileName, $flc, $flc . ' (' . $this->Translate('Reduced ventilation') . ')', '', -1);
-                } elseif ($flc === 3) {
-                    IPS_SetVariableProfileAssociation($VarProfileName, $flc, $flc . ' (' . $this->Translate('Nominal ventilation') . ')', '', -1);
-                } elseif ($flc === 4) {
-                    IPS_SetVariableProfileAssociation($VarProfileName, $flc, $flc . ' (' . $this->Translate('Intensive ventilation') . ')', '', -1);
-                } else {
-                    IPS_SetVariableProfileAssociation($VarProfileName, $flc, (string)$flc, '', -1);
+            if ($profileExists === false) {
+                IPS_CreateVariableProfile($VarProfileName, 1);
+                IPS_SetVariableProfileIcon($VarProfileName, 'Ventilation');
+            }
+
+            if (($FanLevelMIN !== false) && ($FanLevelMAX !== false)) {
+                for ($flc = $FanLevelMIN; $flc <= $FanLevelMAX; $flc++) {
+                    if ($flc === 0) {
+                        $flcName = $flc . ' (' . $this->Translate('Off') . ')';
+                    } elseif ($flc === 1) {
+                        $flcName = $flc . ' (' . $this->Translate('Moisture protection') . ')';
+                    } elseif ($flc === 2) {
+                        $flcName = $flc . ' (' . $this->Translate('Reduced ventilation') . ')';
+                    } elseif ($flc === 3) {
+                        $flcName = $flc . ' (' . $this->Translate('Nominal ventilation') . ')';
+                    } elseif ($flc === 4) {
+                        $flcName = $flc . ' (' . $this->Translate('Intensive ventilation') . ')';
+                    } else {
+                        $flcName = (string)$flc;
+                    }
+                    $this->VariableProfile_Association_Update($VarProfileName, $flc, $flcName);
+                }
+
+                // Remove fan levels the device does not offer
+                foreach (IPS_GetVariableProfile($VarProfileName)['Associations'] as $association) {
+                    $associationValue = (int)$association['Value'];
+                    if (($associationValue < $FanLevelMIN) || ($associationValue > $FanLevelMAX)) {
+                        IPS_SetVariableProfileAssociation($VarProfileName, $associationValue, '', '', -1);
+                    }
                 }
             }
-            IPS_SetVariableProfileIcon($VarProfileName, 'Ventilation');
         }
 
         $VarProfileName = 'HELIOS.FanSpeedRPM';
@@ -2930,16 +2929,44 @@ class HELIOS extends IPSModule
         }
 
         $VarProfileName = 'HELIOS.WeekProgram';
-        if (IPS_VariableProfileExists($VarProfileName) === false) {
-            IPS_CreateVariableProfile($VarProfileName, 1);
-            IPS_SetVariableProfileAssociation($VarProfileName, 0, $this->ReadPropertyString('weekprogram_0_name'), '', -1);
-            IPS_SetVariableProfileAssociation($VarProfileName, 1, $this->ReadPropertyString('weekprogram_1_name'), '', -1);
-            IPS_SetVariableProfileAssociation($VarProfileName, 2, $this->ReadPropertyString('weekprogram_2_name'), '', -1);
-            IPS_SetVariableProfileAssociation($VarProfileName, 3, $this->ReadPropertyString('weekprogram_3_name'), '', -1);
-            IPS_SetVariableProfileAssociation($VarProfileName, 4, $this->ReadPropertyString('weekprogram_4_name'), '', -1);
-            IPS_SetVariableProfileAssociation($VarProfileName, 5, $this->Translate('Off'), '', -1);
-            IPS_SetVariableProfileIcon($VarProfileName, 'Database');
+        $profileExists = IPS_VariableProfileExists($VarProfileName);
+        if (($profileExists === false) || ($update === true)) {
+            if ($profileExists === false) {
+                IPS_CreateVariableProfile($VarProfileName, 1);
+                IPS_SetVariableProfileIcon($VarProfileName, 'Database');
+            }
+            for ($wpc = 0; $wpc <= 4; $wpc++) {
+                $this->VariableProfile_Association_Update($VarProfileName, $wpc, $this->ReadPropertyString('weekprogram_' . $wpc . '_name'));
+            }
+            $this->VariableProfile_Association_Update($VarProfileName, 5, $this->Translate('Off'));
         }
+    }
+
+
+    /**
+     * VariableProfile_Association_Update (sets the name of an association; icon and color of an existing association are kept)
+     *
+     * @param $profileName
+     * @param $value
+     * @param $name
+     * @return void
+     */
+    private function VariableProfile_Association_Update($profileName, $value, $name)
+    {
+        $icon = '';
+        $color = -1;
+        foreach (IPS_GetVariableProfile($profileName)['Associations'] as $association) {
+            if ((int)$association['Value'] === $value) {
+                if ($association['Name'] === $name) {
+                    return;
+                }
+                $icon = $association['Icon'];
+                $color = $association['Color'];
+                break;
+            }
+        }
+
+        IPS_SetVariableProfileAssociation($profileName, $value, $name, $icon, $color);
     }
 
 
