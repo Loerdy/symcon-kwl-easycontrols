@@ -3160,6 +3160,7 @@ class HELIOS extends IPSModule
         $FanLevelMAX = (int)$this->GetBuffer('FanLevelMAX');
 
         if (($fanlevel >= $FanLevelMIN) && ($fanlevel <= $FanLevelMAX)) {
+            $this->FanLevel_Period_Stop();
             $this->SetValue_IfDifferent('FanLevel', $fanlevel);
             $this->OperatingMode_Set('manu');
             IPS_Sleep(2000);
@@ -3170,6 +3171,18 @@ class HELIOS extends IPSModule
 
         $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0034 // ' . $this->Translate('The defined fan level is lower than the minimum allowed fan level or higher than the maximum possible fan level - processing is aborted') . ' // ' . $this->Translate('Defined fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $FanLevelMIN . '-' . $FanLevelMAX, 0, KL_ERROR);
         return false;
+    }
+
+
+    /**
+     * FanLevel_Period_Stop (a newer fan level or operating mode command replaces a running HELIOS_FanLevel_SetForPeriod,
+     * so the timer must no longer switch back to "auto" afterwards; FanLevel_SetForPeriod starts it again after its own command)
+     *
+     * @return void
+     */
+    private function FanLevel_Period_Stop()
+    {
+        $this->Timer_Control('FanLevel_Period', 0);
     }
 
 
@@ -3498,6 +3511,7 @@ class HELIOS extends IPSModule
         // Deactivate mode?
         if ($activate === false) {
             $postData = $vID_Duration . '=0&' . $vID_Mode . '=0';
+            $this->FanLevel_Period_Stop();
             $result = $this->FunctionHelperSETcustom('party.htm', $postData);
             $this->Timer_Control('GetAfterSet', 1);
 
@@ -3540,6 +3554,7 @@ class HELIOS extends IPSModule
 
         // Activate mode
         $postData = $vID_FanLevel . '=' . $fanlevel . '&' . $vID_Duration . '=' . $duration . '&' . $vID_Mode . '=1';
+        $this->FanLevel_Period_Stop();
         $result = $this->FunctionHelperSETcustom('party.htm', $postData);
         $this->Timer_Control('GetAfterSet', 1);
 
@@ -3612,6 +3627,7 @@ class HELIOS extends IPSModule
             $mode = 0;
         }
 
+        $this->FanLevel_Period_Stop();
         $this->SetValue_IfDifferent('OperatingMode', $mode);
 
         // Is another mode active that has to be stopped first?
@@ -3638,6 +3654,7 @@ class HELIOS extends IPSModule
         // Deactivate mode?
         if ($program === 0) {
             $postData = $vID_Mode . '=0';
+            $this->FanLevel_Period_Stop();
             $result = $this->FunctionHelperSETcustom('urlaub.htm', $postData);
             $this->Timer_Control('GetAfterSet', 1);
 
@@ -3699,6 +3716,7 @@ class HELIOS extends IPSModule
             $aw_ActivationPeriod = $this->FunctionHelperGET($vID_activationPeriod, __FUNCTION__, true);
             $postData = $vID_Mode . '=2&' . $vID_FanLevel . '=' . $fanlevel . '&' . $vID_DateStart . '=' . $dateStart . '&' . $vID_DateEnd . '=' . $dateEnd . '&' . $vID_IntervalTime . '=' . $aw_IntervalTime . '&' . $vID_activationPeriod . '=' . $aw_ActivationPeriod . '&v01050=2&v01051=2';
         }
+        $this->FanLevel_Period_Stop();
         $result = $this->FunctionHelperSETcustom('urlaub.htm', $postData);
         $this->Timer_Control('GetAfterSet', 1);
 
@@ -3771,6 +3789,7 @@ class HELIOS extends IPSModule
         // Deactivate mode?
         if ($activate === false) {
             $postData = $vID_Duration . '=0&' . $vID_Mode . '=0';
+            $this->FanLevel_Period_Stop();
             $result = $this->FunctionHelperSETcustom('ruhe.htm', $postData);
             $this->Timer_Control('GetAfterSet', 1);
 
@@ -3813,6 +3832,7 @@ class HELIOS extends IPSModule
 
         // Activate mode
         $postData = $vID_FanLevel . '=' . $fanlevel . '&' . $vID_Duration . '=' . $duration . '&' . $vID_Mode . '=1';
+        $this->FanLevel_Period_Stop();
         $result = $this->FunctionHelperSETcustom('ruhe.htm', $postData);
         $this->Timer_Control('GetAfterSet', 1);
 

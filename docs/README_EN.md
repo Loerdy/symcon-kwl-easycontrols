@@ -190,6 +190,7 @@ With this function, the minimum fan stage (setting in easyControls) is respected
 ```
 Set the current fan level to the value specified at $fanlevel (0/1 to 4) for the time specified at $minutes (in minutes). The connected system is automatically set to manual mode and the specified fan level.<br>
 After the specified time, the connected system switches to the operating mode "Automatic" by itself.<br>
+If another fan level or operating mode command is given before the time has elapsed (e.g. `HELIOS_FanLevel_Set`, `HELIOS_OperatingMode_Set`, party, whisper or vacation mode, also via the visualization or the weekly schedule), the switch back to "Automatic" is skipped.<br>
 With this function, the minimum fan stage (setting in easyControls) is respected. If stage 1 may be selected as the minimum fan stage, then only stage 1 can be set via as minimum with this function.<br><br>
 
 ```php

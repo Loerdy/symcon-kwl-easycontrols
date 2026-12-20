@@ -190,6 +190,7 @@ Bei dieser Funktion wird die minimale Lüferstufe (Einstellung in easyControls) 
 ```
 Setzen der aktuellen Lüferstufe auf den bei $fanlevel angegebenen Wert (0/1 bis 4) für die bei $minutes angegebene Zeit (in Minuten). Die verbundene Anlage wird automatisch auf manuelle Betriebsart und die angegebene Lüfterstufe eingestellt.<br>
 Nach der angegebenen Zeit wird die verbundene Anlage wieder auf die Betriebsart "Automatisch" gestellt.<br>
+Wird vor Ablauf der Zeit ein anderer Befehl zu Lüfterstufe oder Betriebsart gegeben (z. B. `HELIOS_FanLevel_Set`, `HELIOS_OperatingMode_Set`, Party-, Ruhe- oder Urlaubsbetrieb, auch über die Visualisierung oder den Wochenplan), entfällt das Zurückstellen auf "Automatisch".<br>
 Bei dieser Funktion wird die minimale Lüferstufe (Einstellung in easyControls) beachtet. Darf als minimale Lüferstufe nur die Stufe 1 gewählt werden, dann kann auch über diese Funktion minimal nur die Stufe 1 gesetzt werden.<br><br>
 
 ```php
