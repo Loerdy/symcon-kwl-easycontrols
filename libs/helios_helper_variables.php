@@ -64,19 +64,13 @@ trait HeliosHelperVariables
      */
     protected function GetValue($varIdent)
     {
-        if (IPS_GetKernelVersion() >= 5) {
-            return parent::GetValue($varIdent);
-        }
-
-        return GetValue($this->GetIDForIdent($varIdent));
+        return parent::GetValue($varIdent);
     }
 
 
     protected function RegisterReference($objectID)
     {
-        if (IPS_GetKernelVersion() >= 5.1) {
-            parent::RegisterReference($objectID);
-        }
+        parent::RegisterReference($objectID);
     }
 
 
@@ -102,48 +96,25 @@ trait HeliosHelperVariables
     {
         $VarID = @$this->GetIDForIdent($varIdent);
 
-        if (IPS_GetKernelVersion() >= 5) {
-            if ($VarID > 0) {
-                switch (IPS_GetVariable($VarID)['VariableType']) {
-                    case 0:
-                        parent::SetValue($varIdent, (bool)$value);
-                        break;
+        if ($VarID > 0) {
+            switch (IPS_GetVariable($VarID)['VariableType']) {
+                case 0:
+                    parent::SetValue($varIdent, (bool)$value);
+                    break;
 
-                    case 1:
-                        parent::SetValue($varIdent, (int)$value);
-                        break;
+                case 1:
+                    parent::SetValue($varIdent, (int)$value);
+                    break;
 
-                    case 2:
-                        parent::SetValue($varIdent, (float)$value);
-                        break;
+                case 2:
+                    parent::SetValue($varIdent, (float)$value);
+                    break;
 
-                    case 3:
-                        parent::SetValue($varIdent, (string)$value);
-                        break;
-                }
-                return true;
+                case 3:
+                    parent::SetValue($varIdent, (string)$value);
+                    break;
             }
-        } else {
-            if ($VarID > 0) {
-                switch (IPS_GetVariable($VarID)['VariableType']) {
-                    case 0:
-                        SetValue($VarID, (bool)$value);
-                        break;
-
-                    case 1:
-                        SetValue($VarID, (int)$value);
-                        break;
-
-                    case 2:
-                        SetValue($VarID, (float)$value);
-                        break;
-
-                    case 3:
-                        SetValue($VarID, (string)$value);
-                        break;
-                }
-                return true;
-            }
+            return true;
         }
 
         return false;
@@ -183,15 +154,6 @@ trait HeliosHelperVariables
      */
     protected function SetValue_ToDefaultOnce($varIdent, $defaultAttribute)
     {
-        if (IPS_GetKernelVersion() < 5.1) {
-            if (IPS_GetKernelVersion() >= 5.0) {
-                $this->LogMessage('HELIOS // ' . __FUNCTION__ . ' // ' . $this->Translate('INFO') . ' // ' . $this->Translate('Setting default values is only possible with IP-Symcon Version 5.1 and later'), KL_NOTIFY);
-            } else {
-                IPS_LogMessage('HELIOS // ' . __FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Setting default values is only possible with IP-Symcon Version 5.1 and later'));
-            }
-            return false;
-        }
-
         if ($this->ReadAttributeBoolean($defaultAttribute . '_DONE') === true) {
             return false;
         }
@@ -210,11 +172,7 @@ trait HeliosHelperVariables
         }
 
         if ($defaultValue === NULL) {
-            if (IPS_GetKernelVersion() >= 5.0) {
-                $this->LogMessage('HELIOS // ' . __FUNCTION__ . ' // ' . $this->Translate('ERROR') . ' // ' . $this->Translate('Default value for variable could not be determined'), KL_ERROR);
-            } else {
-                IPS_LogMessage('HELIOS // ' . __FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Default value for variable could not be determined'));
-            }
+            $this->LogMessage('HELIOS // ' . __FUNCTION__ . ' // ' . $this->Translate('ERROR') . ' // ' . $this->Translate('Default value for variable could not be determined'), KL_ERROR);
             return false;
         }
 

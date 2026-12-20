@@ -164,7 +164,6 @@
             "Data": "Daten",
             "Variable with ID ": "Variable mit ID ",
             " does not exist": " existiert nicht",
-            "Setting default values is only possible with IP-Symcon Version 5.1 and later": "Die Einstellung von Standardwerten ist nur mit IP-Symcon Version 5.1 und höher möglich",
             "Default value for variable could not be determined": "Standardwert für die Variable konnte nicht ermittelt werden",
             "The smallest permitted fan level could not be determined": "Die kleinste erlaubte Lüfterstufe konnte nicht ermittelt werden",
             "The largest permissible fan level could not be determined": "Die größte erlaubte Lüfterstufe konnte nicht ermittelt werden",
