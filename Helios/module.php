@@ -58,8 +58,9 @@ class HELIOS extends IPSModule
     /**
      * Create (internal SDK function)
      *
+     * @return void
      */
-    public function Create()
+    public function Create(): void
     {
         parent::Create();
 
@@ -150,23 +151,21 @@ class HELIOS extends IPSModule
     /**
      * Destroy (internal SDK function)
      *
-     * @return bool
+     * @return void
      */
-    public function Destroy()
+    public function Destroy(): void
     {
         // Variable profiles are not deleted: other instances or the user's own variables and scripts may still use them
         parent::Destroy();
-
-        return true;
     }
 
 
     /**
      * ApplyChanges (internal SDK function)
      *
-     * @return bool
+     * @return void
      */
-    public function ApplyChanges()
+    public function ApplyChanges(): void
     {
         // Never delete this line!
         parent::ApplyChanges();
@@ -177,7 +176,7 @@ class HELIOS extends IPSModule
         // IP-Symcon Kernel ready?
         if (IPS_GetKernelRunlevel() !== KR_READY) {
             $this->SendDebug(__FUNCTION__, 'INFO // ' . $this->Translate('Kernel is not ready! Kernel Runlevel = ') . IPS_GetKernelRunlevel(), 0);
-            return false;
+            return;
         }
 
         // if all checks are passed, set status "OK"
@@ -189,7 +188,7 @@ class HELIOS extends IPSModule
             // Set actual device states and information to buffer
             if ($this->BasicInit() === false) {
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0015  // ' . $this->Translate('BasicInit failed - ApplyChanges is aborted'), 0, KL_ERROR);
-                return false;
+                return;
             }
 
             // Create variable profiles and variables
@@ -219,14 +218,12 @@ class HELIOS extends IPSModule
             // Retrieve all data from easyControls
             $this->Update_Data();
 
-            return true;
+            return;
         }
 
         // Stop timers
         $this->Timer_Control('Update_BasicInfo', 0);
         $this->Timer_Control('Update_Data', 0);
-
-        return false;
     }
 
 
@@ -1771,7 +1768,7 @@ class HELIOS extends IPSModule
     }
 
 
-    public function MessageSink($TimeStamp, $SenderID, $Message, $Data)
+    public function MessageSink($TimeStamp, $SenderID, $Message, $Data): void
     {
         $DebugActive = $this->ReadPropertyBoolean('debug');
 
@@ -1786,8 +1783,6 @@ class HELIOS extends IPSModule
                 $this->WeekProgram_Set(5);
             }
         }
-
-        return true;
     }
 
 
@@ -2103,7 +2098,7 @@ class HELIOS extends IPSModule
     }
 
 
-    public function RequestAction($Ident, $value)
+    public function RequestAction($Ident, $value): void
     {
         $DebugActive = $this->ReadPropertyBoolean('debug');
 
@@ -2186,8 +2181,6 @@ class HELIOS extends IPSModule
                 // no extra action - only change value of variable
                 break;
         }
-
-        return true;
     }
 
 
