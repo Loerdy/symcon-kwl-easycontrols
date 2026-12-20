@@ -2067,12 +2067,12 @@ class HELIOS extends IPSModule
             $varID = @$this->GetIDForIdent('OperatingModeRemainingTime');
             if (($modeRemainingTime === 0) || ($modeRemainingTime === false)) {
                 $this->SetValue_IfDifferent('OperatingModeRemainingTime', 0);
-                if (IPS_VariableExists($varID) === true) {
+                if (is_int($varID) && ($varID > 0) && (IPS_VariableExists($varID) === true)) {
                     IPS_SetHidden($varID, true);
                 }
             } else {
                 $this->SetValue_IfDifferent('OperatingModeRemainingTime', $modeRemainingTime);
-                if (IPS_VariableExists($varID) === true) {
+                if (is_int($varID) && ($varID > 0) && (IPS_VariableExists($varID) === true)) {
                     IPS_SetHidden($varID, false);
                 }
             }
@@ -2092,6 +2092,8 @@ class HELIOS extends IPSModule
 
         $this->SetValue_IfDifferent($Ident, $value);
 
+        // The value is converted explicitly per ident: from the visualization it already has the type of the variable,
+        // from scripts (e.g. RequestAction($id, "3")) it may be a string
         switch ($Ident) {
             case 'ErrorMsgsReset':
                 $this->System_Messages_Reset();
@@ -2099,7 +2101,7 @@ class HELIOS extends IPSModule
                 break;
 
             case 'FanLevel':
-                $this->FanLevel_Set($value);
+                $this->FanLevel_Set((int)$value);
                 break;
 
             case 'FilterReset':
@@ -2108,14 +2110,15 @@ class HELIOS extends IPSModule
                 break;
 
             case 'FilterChangeInterval':
-                $this->Filter_ChangeInterval_Set($value);
+                $this->Filter_ChangeInterval_Set((int)$value);
                 break;
 
             case 'HumidityControlInternal':
-                $this->HumidityControl_Internal_Set($value);
+                $this->HumidityControl_Internal_Set((bool)$value);
                 break;
 
             case 'OperatingMode':
+                $value = (int)$value;
                 if (($value === 0) || ($value === 1)) {
                     $this->OperatingMode_Set((string)$value);
                 } elseif ($value === 2) {
@@ -2128,37 +2131,37 @@ class HELIOS extends IPSModule
                 break;
 
             case 'SettingAUTOatMidnight':
-                $this->System_AUTOatMidnight_Set($value);
+                $this->System_AUTOatMidnight_Set((bool)$value);
                 break;
 
             case 'SettingCloudSync':
-                $this->System_CloudSync_Set($value);
+                $this->System_CloudSync_Set((bool)$value);
                 break;
 
             case 'SettingModbus':
-                $this->System_Modbus_Set($value);
+                $this->System_Modbus_Set((bool)$value);
                 break;
 
             case 'SettingSensorControlSleepMode':
-                $timeFROM = $this->TimeConvert_Seconds_to_HoursMinutes($this->GetValue('SettingSensorControlSleepModeFrom'));
-                $timeTO = $this->TimeConvert_Seconds_to_HoursMinutes($this->GetValue('SettingSensorControlSleepModeTo'));
-                $this->System_SensorControlSleepMode_Set($value, $timeFROM, $timeTO);
+                $timeFROM = $this->TimeConvert_Seconds_to_HoursMinutes((int)$this->GetValue('SettingSensorControlSleepModeFrom'));
+                $timeTO = $this->TimeConvert_Seconds_to_HoursMinutes((int)$this->GetValue('SettingSensorControlSleepModeTo'));
+                $this->System_SensorControlSleepMode_Set((bool)$value, $timeFROM, $timeTO);
                 break;
 
             case 'SettingSensorControlSleepModeFrom':
-                $this->System_SensorControlSleepModeFROM_Set($this->TimeConvert_Seconds_to_HoursMinutes($value));
+                $this->System_SensorControlSleepModeFROM_Set($this->TimeConvert_Seconds_to_HoursMinutes((int)$value));
                 break;
 
             case 'SettingSensorControlSleepModeTo':
-                $this->System_SensorControlSleepModeTO_Set($this->TimeConvert_Seconds_to_HoursMinutes($value));
+                $this->System_SensorControlSleepModeTO_Set($this->TimeConvert_Seconds_to_HoursMinutes((int)$value));
                 break;
 
             case 'SettingSoftwareUpdateAutomatic':
-                $this->System_SoftwareUpdateAutomatic_Set($value);
+                $this->System_SoftwareUpdateAutomatic_Set((bool)$value);
                 break;
 
             case 'WeekProgram':
-                $this->WeekProgram_Set($value);
+                $this->WeekProgram_Set((int)$value);
                 break;
 
             default:
