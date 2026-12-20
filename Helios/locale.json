@@ -122,6 +122,8 @@
             "The update was aborted because the device is not reachable": "Die Aktualisierung wurde abgebrochen, weil die Anlage nicht erreichbar ist",
             "The notification status could not be locked - processing is canceled": "Der Benachrichtigungsstatus konnte nicht gesperrt werden - Bearbeitung wird abgebrochen",
             "Topic": "Thema",
+            "Another determination of the basic data is still running - processing is canceled": "Eine andere Ermittlung der Basis-Daten läuft noch - Bearbeitung wird abgebrochen",
+            "The basic data has just been determined by a parallel call - its result is used": "Die Basis-Daten wurden gerade von einem parallelen Aufruf ermittelt - dessen Ergebnis wird verwendet",
             "Another fan level or operating mode command is still running - processing is canceled": "Ein anderer Befehl zu Lüfterstufe oder Betriebsart läuft noch - Bearbeitung wird abgebrochen",
             "day": "Tag",
             "days": "Tage",

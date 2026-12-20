@@ -260,39 +260,66 @@ class HELIOS extends IPSModule
      */
     private function BasicInit($return = false)
     {
-        $DebugActive = $this->ReadPropertyBoolean('debug');
-
-        // get device language
-        $language = $this->GetBuffer('language');
-        if ($language === '') {
-            $language = $this->System_Language_Get();
-            if ($language === false) {
+        // Only one BasicInit per instance at a time: it queries all files of the device. A call that had to wait
+        // uses the result of the run that just finished instead of querying everything again
+        $semaphore = 'HELIOS_' . $this->InstanceID . '_BasicInit';
+        $waited = false;
+        if (IPS_SemaphoreEnter($semaphore, 0) === false) {
+            $waited = true;
+            if (IPS_SemaphoreEnter($semaphore, 60000) === false) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0043 // ' . $this->Translate('Another determination of the basic data is still running - processing is canceled'), 0, KL_ERROR);
                 return false;
             }
         }
 
-        // get all data and write to buffer
-        $dataAR_All = $this->Data_List_All();
-        if ($dataAR_All !== false) {
-            $dataAR_Combined = $this->Data_Combine($dataAR_All);
-            $this->SetBufferX('MultiBuffer_KWLdataAR_combined', $dataAR_Combined);
-
-            if ($DebugActive === true) {
-                $this->SendDebug(__FUNCTION__, $this->Translate('Basic-Init SUCCESSFUL'), 0, KL_NOTIFY);
+        try {
+            if ($waited === true) {
+                $dataAR_Combined = $this->GetBufferX('MultiBuffer_KWLdataAR_combined');
+                if (is_array($dataAR_Combined) && (count($dataAR_Combined) > 0)) {
+                    $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('The basic data has just been determined by a parallel call - its result is used'), 0);
+                    if ($return === true) {
+                        return $dataAR_Combined;
+                    }
+                    return true;
+                }
             }
 
-            $this->FanLevel_Range_Determine();
+            $DebugActive = $this->ReadPropertyBoolean('debug');
 
-            if ($return === true) {
-                return $dataAR_Combined;
+            // get device language
+            $language = $this->GetBuffer('language');
+            if ($language === '') {
+                $language = $this->System_Language_Get();
+                if ($language === false) {
+                    return false;
+                }
             }
 
-            return true;
+            // get all data and write to buffer
+            $dataAR_All = $this->Data_List_All();
+            if ($dataAR_All !== false) {
+                $dataAR_Combined = $this->Data_Combine($dataAR_All);
+                $this->SetBufferX('MultiBuffer_KWLdataAR_combined', $dataAR_Combined);
+
+                if ($DebugActive === true) {
+                    $this->SendDebug(__FUNCTION__, $this->Translate('Basic-Init SUCCESSFUL'), 0, KL_NOTIFY);
+                }
+
+                $this->FanLevel_Range_Determine();
+
+                if ($return === true) {
+                    return $dataAR_Combined;
+                }
+
+                return true;
+            }
+
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0008 // ' . $this->Translate('Basic-Init FAILED'), 0, KL_ERROR);
+
+            return false;
+        } finally {
+            IPS_SemaphoreLeave($semaphore);
         }
-
-        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0008 // ' . $this->Translate('Basic-Init FAILED'), 0, KL_ERROR);
-
-        return false;
     }
 
 
@@ -1047,8 +1074,10 @@ class HELIOS extends IPSModule
             $validTime = microtime(true) + ($milliseconds / 1000);
 
             if ($fileContent !== false) {
+                // Data first, then the timestamp: a parallel reader must not see a valid timestamp with the old data
+                $result = $this->SetBufferX($fileName . '_DATA', $fileContent);
                 $this->SetBufferX($fileName . '_TS', $validTime);
-                return $this->SetBufferX($fileName . '_DATA', $fileContent);
+                return $result;
             }
         }
 
