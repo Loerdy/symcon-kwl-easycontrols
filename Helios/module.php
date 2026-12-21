@@ -77,8 +77,9 @@ class HELIOS extends IPSModule
         $this->RegisterPropertyInteger('filterchangeinterval', 6);
         $this->RegisterPropertyString('html_table_width', 'auto');
         $this->RegisterPropertyInteger('html_color_background', -1);
-        $this->RegisterPropertyInteger('html_color_title', 14079702);
-        $this->RegisterPropertyInteger('html_color_text', 14079702);
+        // -1 = no fixed color, the text color of the visualization design is used
+        $this->RegisterPropertyInteger('html_color_title', -1);
+        $this->RegisterPropertyInteger('html_color_text', -1);
         $this->RegisterPropertyInteger('html_fontsize_title', 16);
         $this->RegisterPropertyInteger('html_fontsize_text', 14);
         $this->RegisterPropertyString('weekprogram_0_name', 'Standard 1');
@@ -1884,8 +1885,11 @@ class HELIOS extends IPSModule
 
             $html_table_width = $this->HTMLTableWidth_Get();
             $color_background_dec = $this->ReadPropertyInteger('html_color_background');
-            $color_title = substr('000000' . dechex($this->ReadPropertyInteger('html_color_title')), -6);
-            $color_text = substr('000000' . dechex($this->ReadPropertyInteger('html_color_text')), -6);
+            $color_title_dec = $this->ReadPropertyInteger('html_color_title');
+            $color_text_dec = $this->ReadPropertyInteger('html_color_text');
+            // a negative value (transparent) sets no color, so that the text color of the design is inherited
+            $color_title_css = ($color_title_dec >= 0) ? 'color:#' . substr('000000' . dechex($color_title_dec), -6) . ';' : '';
+            $color_text_css = ($color_text_dec >= 0) ? 'color:#' . substr('000000' . dechex($color_text_dec), -6) . ';' : '';
             $fontsize_title = $this->ReadPropertyInteger('html_fontsize_title');
             $fontsize_text = $this->ReadPropertyInteger('html_fontsize_text');
 
@@ -1898,8 +1902,8 @@ class HELIOS extends IPSModule
                 $color_background_rgbAR = array(0, 0, 0, 0);
             }
             $HTML_CSS_Style .= '.helios {border-collapse:collapse;border-style:solid;border-width:1px;background-color: rgba(' . $color_background_rgbAR[0] . ',' . $color_background_rgbAR[1] . ',' . $color_background_rgbAR[2] . ', ' . $color_background_rgbAR[3] . ');}
-            .helios .th-title' . $this->InstanceID . '{font-family:Arial, sans-serif;font-size:' . $fontsize_title . 'px;font-weight:bold;padding:5px;text-align:center;color:#' . $color_title . ';border-collapse:collapse;border-style:solid;border-width:1px;}
-            .helios .td-text' . $this->InstanceID . '{font-family:Arial, sans-serif;font-size:' . $fontsize_text . 'px;font-weight:normal;padding:5px;text-align:center;color:#' . $color_text . ';border-collapse:collapse;border-style:solid;border-width:1px;}
+            .helios .th-title' . $this->InstanceID . '{font-family:Arial, sans-serif;font-size:' . $fontsize_title . 'px;font-weight:bold;padding:5px;text-align:center;' . $color_title_css . 'border-collapse:collapse;border-style:solid;border-width:1px;}
+            .helios .td-text' . $this->InstanceID . '{font-family:Arial, sans-serif;font-size:' . $fontsize_text . 'px;font-weight:normal;padding:5px;text-align:center;' . $color_text_css . 'border-collapse:collapse;border-style:solid;border-width:1px;}
             </style>';
 
             $HTML = '<html>' . $HTML_CSS_Style;

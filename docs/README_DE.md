@@ -39,7 +39,7 @@ Zum Auslesen/Steuern der Lüftungsanlage über dieses Modul ist keine Internetve
 - De/aktivieren von verschiedenen Variablengruppen
 - Bild des Gerätes auslesen und als Medienobjekt anzeigen
 - Wie viele Tage vor Filterwechsel die Zustandsvariable auf -Warnung- gesetzt werden soll
-- Optischen Darstellung der Status-/Fehler-/Warnung- und Info-Meldungen (Tabellenbreite: `auto` oder eine Zahl mit `px`, `%`, `em` oder `rem`, z. B. `100%`; leer = keine feste Breite)
+- Optischen Darstellung der Status-/Fehler-/Warnung- und Info-Meldungen (Tabellenbreite: `auto` oder eine Zahl mit `px`, `%`, `em` oder `rem`, z. B. `100%`; leer = keine feste Breite; Hintergrund-, Titel- und Textfarbe „transparent“ = Farbe des Designs der Visualisierung, Standard bei neuen Instanzen)
 - Vorgegebene Namen der easyControls-Wochenprogramme durch eigenen Text ersetzen (nur in IP-Symcon)
 - Logging für verschiedene Variablen-Gruppen des Moduls de/aktivieren
 - Konfiguration der Benachrichtigungsmethode(n)
