@@ -476,7 +476,7 @@ class HELIOS extends IPSModule
                 $this->Connection_Failed();
                 return false;
             }
-            $this->InstanceStatus_Set_IfDifferent(102);
+            $this->InstanceStatus_Recover([206]);
         }
 
         $ch = curl_init($url);
@@ -571,7 +571,7 @@ class HELIOS extends IPSModule
                 $this->Connection_Failed();
                 return false;
             }
-            $this->InstanceStatus_Set_IfDifferent(102);
+            $this->InstanceStatus_Recover([206]);
         }
 
         $baseURL = 'http://' . $host;
@@ -1356,6 +1356,25 @@ class HELIOS extends IPSModule
     }
 
 
+    /**
+     * InstanceStatus_Recover (sets status 102/OK only if the current status is one of the given connection errors,
+     * so that configuration errors found by ConfigCheck are not overwritten by a successful device access)
+     *
+     * @param array $ErrorStatusAR
+     * @return bool
+     */
+    private function InstanceStatus_Recover(array $ErrorStatusAR): bool
+    {
+        $result = true;
+        $ParentInstanceInfoAR = IPS_GetInstance($this->InstanceID);
+        if (in_array($ParentInstanceInfoAR['InstanceStatus'], $ErrorStatusAR, true) === true) {
+            $result = $this->SetStatus(102);
+        }
+
+        return $result;
+    }
+
+
     private function Logging_Set()
     {
         $ArchiveHandlerID = IPS_GetInstanceListByModuleID('{43192F0B-135B-4CE7-A0A7-1475603F3060}')[0];
@@ -1436,7 +1455,7 @@ class HELIOS extends IPSModule
             return false;
         }
 
-        $this->InstanceStatus_Set_IfDifferent(102);
+        $this->InstanceStatus_Recover([205, 206]);
 
         if ($DebugActive === true) {
             $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Login successfully completed'), 0);
