@@ -352,7 +352,8 @@
             "is invalid": "ist ungültig",
             "Length": "Länge",
             "Not shown, contains password field": "Nicht angezeigt, enthält Passwortfeld",
-            "The date format of the device could not be determined - processing is canceled": "Das Datumsformat der Anlage konnte nicht ermittelt werden - Verarbeitung wird abgebrochen"
+            "The date format of the device could not be determined - processing is canceled": "Das Datumsformat der Anlage konnte nicht ermittelt werden - Verarbeitung wird abgebrochen",
+            "Device IP or password is not valid - no access to the device": "Geräte-IP oder Passwort ist nicht gültig - kein Zugriff auf die Anlage"
         }
     }
 }

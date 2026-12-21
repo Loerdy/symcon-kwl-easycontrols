@@ -437,6 +437,25 @@ class HELIOS extends IPSModule
 
 
     /**
+     * DeviceConfig_IsValid (checks the properties the device URL and login are built from; checked directly
+     * instead of the instance status, because ConfigCheck accesses the device before it sets the status back to OK)
+     *
+     * @param string $caller
+     * @return bool
+     */
+    private function DeviceConfig_IsValid(string $caller): bool
+    {
+        if ((filter_var($this->ReadPropertyString('deviceip'), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) || ($this->ReadPropertyString('devicepassword') === '')) {
+            $this->SendDebug($caller, $this->Translate('ERROR') . ' // 0x0045 // ' . $this->Translate('Device IP or password is not valid - no access to the device'), 0, KL_ERROR);
+            $this->Connection_Failed();
+            return false;
+        }
+
+        return true;
+    }
+
+
+    /**
      * curl_GET (retrieve data via curl from connected device)
      *
      * @param $url
@@ -445,6 +464,10 @@ class HELIOS extends IPSModule
     private function curl_GET($url)
     {
         $DebugActive = $this->ReadPropertyBoolean('debug');
+
+        if ($this->DeviceConfig_IsValid(__FUNCTION__) === false) {
+            return false;
+        }
 
         if ($this->ReadPropertyBoolean('pingcheckdisabled') === false) {
             if (@Sys_Ping($this->ReadPropertyString('deviceip'), 3000) === false) {
@@ -534,6 +557,10 @@ class HELIOS extends IPSModule
     private function curl_POST($postData, $refererURL, $xml = false, $debugResponse = false)
     {
         $DebugActive = $this->ReadPropertyBoolean('debug');
+
+        if ($this->DeviceConfig_IsValid(__FUNCTION__) === false) {
+            return false;
+        }
 
         $host = $this->ReadPropertyString('deviceip');
 
