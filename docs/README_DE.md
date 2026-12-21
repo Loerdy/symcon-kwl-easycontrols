@@ -42,7 +42,7 @@ Zum Auslesen/Steuern der Lüftungsanlage über dieses Modul ist keine Internetve
 - Optischen Darstellung der Status-/Fehler-/Warnung- und Info-Meldungen (Tabellenbreite: `auto` oder eine Zahl mit `px`, `%`, `em` oder `rem`, z. B. `100%`; leer = keine feste Breite; Hintergrund-, Titel- und Textfarbe „transparent“ = Farbe des Designs der Visualisierung, Standard bei neuen Instanzen)
 - Vorgegebene Namen der easyControls-Wochenprogramme durch eigenen Text ersetzen (nur in IP-Symcon)
 - Logging für verschiedene Variablen-Gruppen des Moduls de/aktivieren
-- Konfiguration der Benachrichtigungsmethode(n)
+- Konfiguration der Benachrichtigungsmethode(n): Push-Nachricht über eine WebFront-Instanz und/oder eine Kachel-Visualisierungs-Instanz (gültige IP-Symcon-Subskription erforderlich), E-Mail, eigenes Skript
 - Themengebiete für Benachrichtigungen de/aktivieren
 - Modul-Einstellungen (Ping-Überprüfung des Gerätes und erweiterte Debug-Ausgaben de/aktivieren)
 

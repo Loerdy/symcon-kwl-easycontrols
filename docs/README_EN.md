@@ -42,7 +42,7 @@ No Internet connection to the Helios Cloud Portal (www.easycontrols.net) is requ
 - Optical display of status/error/warning and info messages (table width: `auto` or a number with `px`, `%`, `em` or `rem`, e.g. `100%`; empty = no fixed width; background, title and text color "transparent" = color of the visualization design, default for new instances)
 - Replace the default names of the easyControls week programs with your own text (in IP-Symcon only)
 - De/activate logging for different variable groups of the module
-- Configuration of the notification method(s)
+- Configuration of the notification method(s): push notification via a WebFront instance and/or a tile visualization instance (valid IP-Symcon subscription required), e-mail, own script
 - Enable/disable subject areas for notifications
 - Module settings (de/activate ping check of device and advanced debug output)
 

@@ -97,6 +97,7 @@ class HELIOS extends IPSModule
         $this->RegisterPropertyBoolean('log_preafterheater', false);
         $this->RegisterPropertyBoolean('log_other', false);
         $this->RegisterPropertyInteger('webfrontinstance_id', 0);
+        $this->RegisterPropertyInteger('tilevisuinstance_id', 0);
         $this->RegisterPropertyInteger('smtpinstance_id', 0);
         $this->RegisterPropertyInteger('notifscript_id', 0);
         $this->RegisterPropertyBoolean('notif_pushmsg_active', false);
@@ -397,7 +398,7 @@ class HELIOS extends IPSModule
         }
 
         // check notification settings
-        if (($this->ReadPropertyBoolean('notif_pushmsg_active') === true) && ($this->ReadPropertyInteger('webfrontinstance_id') === 0)) {
+        if (($this->ReadPropertyBoolean('notif_pushmsg_active') === true) && ($this->ReadPropertyInteger('webfrontinstance_id') === 0) && ($this->ReadPropertyInteger('tilevisuinstance_id') === 0)) {
             $this->InstanceStatus_Set_IfDifferent(207);
             return false;
         }
@@ -1280,8 +1281,9 @@ class HELIOS extends IPSModule
 		{ "type": "CheckBox", "name": "log_preafterheater", "caption": "Pre-/Afterheater (actual power and heat output delivered)" },
 		{ "type": "CheckBox", "name": "log_other", "caption": "Other (Bypass, Defrost)" },
 		{ "type": "Label", "label": "___________________________________________________________________________________________" },
-        { "type": "Label", "label": "WebFront instance used to send push messages (valid IPS subscription required):" },
+        { "type": "Label", "label": "WebFront and/or tile visualization instance used to send push messages (valid IPS subscription required):" },
         { "type": "SelectInstance", "name": "webfrontinstance_id", "caption": "WebFront-Instance" },
+        { "type": "SelectInstance", "name": "tilevisuinstance_id", "caption": "Tile visualization instance" },
         { "type": "CheckBox", "name": "notif_pushmsg_active", "caption": "Push notification" },
         { "type": "Label", "label": "SMTP-Instance used to send the e-mail messages:" },
         { "type": "SelectInstance", "name": "smtpinstance_id", "caption": "SMTP-Instance" },
@@ -1330,7 +1332,7 @@ class HELIOS extends IPSModule
 		{ "code": 204, "icon": "error", "caption": "ERROR - Timer interval is not valid. Smallest valid value is 3 seconds" },
 		{ "code": 205, "icon": "error", "caption": "ERROR - Login to easyControls failed" },
 		{ "code": 206, "icon": "error", "caption": "ERROR - easyControls is not accessible via the network" },
-		{ "code": 207, "icon": "inactive", "caption": "ERROR - A WebFront instance must be selected for push messages" },
+		{ "code": 207, "icon": "inactive", "caption": "ERROR - A WebFront or tile visualization instance must be selected for push messages" },
 		{ "code": 208, "icon": "inactive", "caption": "ERROR - A email instance must be selected for email messages" },
 		{ "code": 209, "icon": "inactive", "caption": "ERROR - A script must be selected for a own script action" }
 	]
@@ -1982,9 +1984,10 @@ class HELIOS extends IPSModule
             $notificationTitle = 'Helios easyControls // TEST';
         }
 
-        // Push message
+        // Push message (WebFront and/or tile visualization)
         if ($this->ReadPropertyBoolean('notif_pushmsg_active') === true) {
             $webFrontInstanceID = $this->ReadPropertyInteger('webfrontinstance_id');
+            $tileVisuInstanceID = $this->ReadPropertyInteger('tilevisuinstance_id');
             if (($webFrontInstanceID > 0) && (@IPS_InstanceExists($webFrontInstanceID) === true)) {
                 // WFC_PushNotification limits the text to 256 characters
                 if (mb_strlen($notificationText, 'UTF-8') <= 256) {
@@ -1996,8 +1999,26 @@ class HELIOS extends IPSModule
                         IPS_Sleep(250);
                     }
                 }
-            } else {
+            } elseif (($webFrontInstanceID !== 0) || ($tileVisuInstanceID === 0)) {
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('WebFront instance ID is invalid or WebFront instance does not exist'), 0, KL_ERROR);
+            }
+
+            if ($tileVisuInstanceID > 0) {
+                if (@IPS_InstanceExists($tileVisuInstanceID) === true) {
+                    // VISU_PostNotification limits the text to 256 characters
+                    $notificationTextPartsAR = mb_str_split($notificationText, 256, 'UTF-8');
+                    foreach ($notificationTextPartsAR as $notificationTextPart) {
+                        if (@VISU_PostNotification($tileVisuInstanceID, $notificationTitle, $notificationTextPart, 'Info', 0) === false) {
+                            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0047 // ' . $this->Translate('Push notification via tile visualization could not be sent'), 0, KL_ERROR);
+                            break;
+                        }
+                        if (count($notificationTextPartsAR) > 1) {
+                            IPS_Sleep(250);
+                        }
+                    }
+                } else {
+                    $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Tile visualization instance ID is invalid or tile visualization instance does not exist'), 0, KL_ERROR);
+                }
             }
         }
 
