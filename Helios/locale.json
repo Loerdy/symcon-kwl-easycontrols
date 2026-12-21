@@ -140,6 +140,7 @@
             "Intensive ventilation": "Intensivlüftung",
             "Days remaining": "Verbleibende Tage",
             "Device address": "Geräte-Adresse",
+            "Do not include the device address in the notification text": "Geräte-Adresse nicht in den Benachrichtigungstext aufnehmen",
             "Device type": "Gerätetyp",
             "Unknown topic": "Unbekanntes Themengebiet",
             "Number of error messages in the system": "Anzahl der Fehlermeldungen im System",

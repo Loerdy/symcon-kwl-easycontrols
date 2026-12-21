@@ -8,6 +8,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 
 ### Hinzugefügt
 
+- Neue Option „Geräte-Adresse nicht in den Benachrichtigungstext aufnehmen“: Die IP-Adresse der Anlage wird dann in Push-, E-Mail-Benachrichtigungen und im Text an das eigene Skript (`helios_text`) weggelassen. Standard ist wie bisher mit Adresse; der Skript-Parameter `helios_host` bleibt unverändert.
 - Push-Benachrichtigungen können zusätzlich oder statt über eine WebFront-Instanz über eine Kachel-Visualisierungs-Instanz gesendet werden (neues Auswahlfeld „Kachel-Visualisierungs-Instanz“). Bestehende Konfigurationen mit WebFront-Instanz funktionieren unverändert. Kann eine Nachricht über die Kachel-Visualisierung nicht gesendet werden, wird Fehler 0x0047 gemeldet.
 - Hinweis zur Sicherheit der Verbindung in `docs/README_DE.md` und `docs/README_EN.md` (Abschnitt 5.4): Die Kommunikation mit der Anlage erfolgt unverschlüsselt per HTTP; empfohlen wird ein eigenes Netzsegment. Außerdem Hinweis, Debug-Mitschnitte vor der Weitergabe um Gerätekennungen und Netzwerkdaten zu bereinigen.
 - Befehlsreferenz in `docs/README_DE.md` und `docs/README_EN.md` um die bisher nicht dokumentierten Funktionen `HELIOS_Notification_Test`, `HELIOS_System_Messages_DataExchange_Get` und `HELIOS_Timer_Control` ergänzt.

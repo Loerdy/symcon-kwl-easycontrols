@@ -106,6 +106,7 @@ class HELIOS extends IPSModule
         $this->RegisterPropertyBoolean('notif_sel_errors', false);
         $this->RegisterPropertyBoolean('notif_sel_warnings', false);
         $this->RegisterPropertyBoolean('notif_sel_filter', false);
+        $this->RegisterPropertyBoolean('notif_hide_deviceip', false);
         $this->RegisterPropertyBoolean('pingcheckdisabled', false);
         $this->RegisterPropertyBoolean('debug', false);
 
@@ -1311,6 +1312,7 @@ class HELIOS extends IPSModule
         { "type": "CheckBox", "name": "notif_sel_errors", "caption": "Error messages in the system" },
         { "type": "CheckBox", "name": "notif_sel_warnings", "caption": "Warning messages in the system" },
         { "type": "CheckBox", "name": "notif_sel_filter", "caption": "Filter change required" },
+        { "type": "CheckBox", "name": "notif_hide_deviceip", "caption": "Do not include the device address in the notification text" },
         { "type": "Label", "label": "___________________________________________________________________________________________" },
         { "type": "Label", "label": "Setting options for the IP-Symcon module itself:" },
 		{ "type": "CheckBox", "name": "pingcheckdisabled", "caption": "Disable ping checking when connecting" },
@@ -1977,19 +1979,25 @@ class HELIOS extends IPSModule
         $host = $this->ReadPropertyString('deviceip');
         $type = $this->System_Type_Get();
 
+        $deviceInfo = ' // ';
+        if ($this->ReadPropertyBoolean('notif_hide_deviceip') === false) {
+            $deviceInfo .= $this->Translate('Device address') . ' = ' . $host . ' // ';
+        }
+        $deviceInfo .= $this->Translate('Device type') . ' = ' . $type;
+
         $notificationTitle = 'Helios easyControls // ';
         if ($topic === 'filter') {
             $notificationTitle .= 'Filter';
             $notificationText = $this->Translate('Filter change required') . ' // ' . $this->Translate('Days remaining') . ' = ' . $this->Filter_RemainingDays_Get();
-            $notificationText .= ' // ' . $this->Translate('Device address') . ' = ' . $host . ' // ' . $this->Translate('Device type') . ' = ' . $type;
+            $notificationText .= $deviceInfo;
         } elseif ($topic === 'errors') {
             $notificationTitle .= $this->Translate('ERROR');
             $notificationText = $this->Translate('Number of error messages in the system') . ' = ' . $this->System_Messages_ErrorCount_Get();
-            $notificationText .= ' // ' . $this->Translate('Device address') . ' = ' . $host . ' // ' . $this->Translate('Device type') . ' = ' . $type;
+            $notificationText .= $deviceInfo;
         } elseif ($topic === 'warnings') {
             $notificationTitle .= $this->Translate('WARNING');
             $notificationText = $this->Translate('Number of warning messages in the system') . ' = ' . $this->System_Messages_WarningCount_Get();
-            $notificationText .= ' // ' . $this->Translate('Device address') . ' = ' . $host . ' // ' . $this->Translate('Device type') . ' = ' . $type;
+            $notificationText .= $deviceInfo;
         } else {
             $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Unknown topic') . ' - ' . $topic, 0, KL_ERROR);
             return false;

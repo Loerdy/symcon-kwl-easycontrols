@@ -44,6 +44,7 @@ Zum Auslesen/Steuern der Lüftungsanlage über dieses Modul ist keine Internetve
 - Logging für verschiedene Variablen-Gruppen des Moduls de/aktivieren
 - Konfiguration der Benachrichtigungsmethode(n): Push-Nachricht über eine WebFront-Instanz und/oder eine Kachel-Visualisierungs-Instanz (gültige IP-Symcon-Subskription erforderlich), E-Mail, eigenes Skript
 - Themengebiete für Benachrichtigungen de/aktivieren
+- Geräte-Adresse (IP) im Benachrichtigungstext weglassen (Push, E-Mail und `helios_text` beim eigenen Skript; der Parameter `helios_host` bleibt erhalten)
 - Modul-Einstellungen (Ping-Überprüfung des Gerätes und erweiterte Debug-Ausgaben de/aktivieren)
 
 

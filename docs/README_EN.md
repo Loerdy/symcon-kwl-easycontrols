@@ -44,6 +44,7 @@ No Internet connection to the Helios Cloud Portal (www.easycontrols.net) is requ
 - De/activate logging for different variable groups of the module
 - Configuration of the notification method(s): push notification via a WebFront instance and/or a tile visualization instance (valid IP-Symcon subscription required), e-mail, own script
 - Enable/disable subject areas for notifications
+- Omit the device address (IP) from the notification text (push, e-mail and `helios_text` for the own script; the parameter `helios_host` is kept)
 - Module settings (de/activate ping check of device and advanced debug output)
 
 
