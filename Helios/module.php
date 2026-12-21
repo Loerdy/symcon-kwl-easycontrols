@@ -398,11 +398,11 @@ class HELIOS extends IPSModule
         }
 
         // check notification settings
-        if (($this->ReadPropertyBoolean('notif_pushmsg_active') === true) && ($this->ReadPropertyInteger('webfrontinstance_id') === 0) && ($this->TileVisuInstance_IsSelected() === false)) {
+        if (($this->ReadPropertyBoolean('notif_pushmsg_active') === true) && ($this->Instance_IsSelected('webfrontinstance_id') === false) && ($this->Instance_IsSelected('tilevisuinstance_id') === false)) {
             $this->InstanceStatus_Set_IfDifferent(207);
             return false;
         }
-        if (($this->ReadPropertyBoolean('notif_mail_active') === true) && ($this->ReadPropertyInteger('smtpinstance_id') === 0)) {
+        if (($this->ReadPropertyBoolean('notif_mail_active') === true) && ($this->Instance_IsSelected('smtpinstance_id') === false)) {
             $this->InstanceStatus_Set_IfDifferent(208);
             return false;
         }
@@ -444,16 +444,17 @@ class HELIOS extends IPSModule
 
 
     /**
-     * TileVisuInstance_IsSelected (the selection "none" of a SelectInstance field is stored as 1, not 0;
+     * Instance_IsSelected (the selection "none" of a SelectInstance field is stored as 1, not 0;
      * therefore only an existing instance counts as selected)
      *
+     * @param string $PropertyName
      * @return bool
      */
-    private function TileVisuInstance_IsSelected(): bool
+    private function Instance_IsSelected(string $PropertyName): bool
     {
-        $tileVisuInstanceID = $this->ReadPropertyInteger('tilevisuinstance_id');
+        $instanceID = $this->ReadPropertyInteger($PropertyName);
 
-        return ($tileVisuInstanceID > 0) && (@IPS_InstanceExists($tileVisuInstanceID) === true);
+        return ($instanceID > 0) && (@IPS_InstanceExists($instanceID) === true);
     }
 
 
@@ -2002,8 +2003,8 @@ class HELIOS extends IPSModule
         if ($this->ReadPropertyBoolean('notif_pushmsg_active') === true) {
             $webFrontInstanceID = $this->ReadPropertyInteger('webfrontinstance_id');
             $tileVisuInstanceID = $this->ReadPropertyInteger('tilevisuinstance_id');
-            $tileVisuSelected = $this->TileVisuInstance_IsSelected();
-            if (($webFrontInstanceID > 0) && (@IPS_InstanceExists($webFrontInstanceID) === true)) {
+            $tileVisuSelected = $this->Instance_IsSelected('tilevisuinstance_id');
+            if ($this->Instance_IsSelected('webfrontinstance_id') === true) {
                 // WFC_PushNotification limits the text to 256 characters
                 if (mb_strlen($notificationText, 'UTF-8') <= 256) {
                     WFC_PushNotification($webFrontInstanceID, $notificationTitle, $notificationText, '', 0);
@@ -2014,7 +2015,7 @@ class HELIOS extends IPSModule
                         IPS_Sleep(250);
                     }
                 }
-            } elseif (($webFrontInstanceID !== 0) || ($tileVisuSelected === false)) {
+            } elseif ($tileVisuSelected === false) {
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('WebFront instance ID is invalid or WebFront instance does not exist'), 0, KL_ERROR);
             }
 
