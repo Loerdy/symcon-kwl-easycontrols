@@ -20,7 +20,8 @@
 5. [Bedienungsinformationen](#5-bedienungsinformationen)<br>
 5.1. [Hinweise zu technischen Änderungen an der Lüftungsanlage](#51-hinweise-zu-technischen-nderungen-an-der-lftungsanlagebr)<br>
 5.2. [Hinweise zu Voreinstellungs-Variablen der Kurzprogramme](#52-hinweise-zu-voreinstellungs-variablen-der-kurzprogrammebr)<br>
-5.3. [Hinweise zum Wochenplan in IP-Symcon und Wochenprogramm in easyControls](#53-hinweise-zum-wochenplan-in-ip-symcon-und-wochenprogramm-in-easycontrolsbr)
+5.3. [Hinweise zum Wochenplan in IP-Symcon und Wochenprogramm in easyControls](#53-hinweise-zum-wochenplan-in-ip-symcon-und-wochenprogramm-in-easycontrolsbr)<br>
+5.4. [Hinweise zur Sicherheit der Verbindung](#54-hinweise-zur-sicherheit-der-verbindungbr)
 6. [Befehlsreferenz](#6-befehlsreferenz) 
 7. [Changelog](#7-changelog)
 8. [Lizenz](#8-lizenz)
@@ -88,7 +89,13 @@ Zum Auslesen/Steuern der Lüftungsanlage über dieses Modul ist keine Internetve
 - Wird der Wochenplan im IP-Symcon aktiviert, dann wird das Wochenprogramm im easyControls automatisch deaktiviert!
 - Wird der Wochenplan im IP-Symcon deaktiviert, dann wird das Wochenprogramm im easyControls nicht automatisch aktiviert!
 - Wird das Wochenprogramm im easyControls aktiviert, dann wird der Wochenplan im IP-Symcon automatisch deaktiviert!
-- Wird das Wochenprogramm im easyControls deaktiviert, dann wird der Wochenplan im IP-Symcon nicht automatisch aktiviert!
+- Wird das Wochenprogramm im easyControls deaktiviert, dann wird der Wochenplan im IP-Symcon nicht automatisch aktiviert!<br><br>
+
+##### 5.4 Hinweise zur Sicherheit der Verbindung:<br>
+- Das Modul kommuniziert mit der easyControls-Steuerung unverschlüsselt per HTTP. Auch das Geräte-Passwort wird bei jeder Anmeldung im Klartext übertragen und kann von Geräten im selben Netzwerk mitgelesen werden.
+- Es wird empfohlen, die Lüftungsanlage in ein eigenes Netzsegment (z. B. VLAN) zu legen, auf das nur IP-Symcon und die tatsächlich benötigten Geräte zugreifen können.
+- Für die Lüftungsanlage sollte ein eigenes Passwort verwendet werden, das nicht auch für andere Zugänge genutzt wird.
+- Die Debug-Ausgabe der Modul-Instanz kann Gerätekennungen und Netzwerkdaten der Anlage enthalten (z. B. Sicherheitsnummer, MAC-Adresse, Seriennummer, Produktionscode, IP-Adresse, Subnetzmaske, Gateway und DNS). Debug-Mitschnitte vor der Weitergabe (z. B. im Forum oder in einem Ticket) um diese Daten bereinigen.
 
 
 <br><br>

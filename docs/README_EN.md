@@ -20,7 +20,8 @@
 5. [Operation information](#5-operating-information)<br>
 5.1. [Notes on technical modifications to the ventilation system](#51-notes-on-technical-modifications-to-the-ventilation-systembr)<br>
 5.2. [Notes on preset variables of the short programs](#52-notes-on-preset-variables-of-the-short-programsbr)<br>
-5.3. [Notes on the weeky schedule in IP-Symcon and weekly program in easyControls](#53-notes-on-the-weekly-schedule-in-ip-symcon-and-weekly-program-in-easycontrolsbr)
+5.3. [Notes on the weeky schedule in IP-Symcon and weekly program in easyControls](#53-notes-on-the-weekly-schedule-in-ip-symcon-and-weekly-program-in-easycontrolsbr)<br>
+5.4. [Notes on connection security](#54-notes-on-connection-securitybr)
 6. [Command reference](#6-command-reference) 
 7. [Changelog](#7-changelog)
 8. [License](#8-license)
@@ -88,7 +89,13 @@ No Internet connection to the Helios Cloud Portal (www.easycontrols.net) is requ
 - If the weekly schedule is activated in the IP-Symcon, the weekly program is automatically deactivated in the easyControls!
 - If the weekly schedule is deactivated in the IP-Symcon, then the weekly program is not automatically activated in easyControls!
 - If the weekly program is activated in easyControls, then the weekly schedule is automatically deactivated in IP-Symcon!
-- If the weekly program is deactivated in easyControls, the weekly schedule is not automatically activated in IP-Symcon!
+- If the weekly program is deactivated in easyControls, the weekly schedule is not automatically activated in IP-Symcon!<br><br>
+
+##### 5.4 Notes on connection security:<br>
+- The module communicates with the easyControls control unencrypted via HTTP. The device password is also transmitted in plain text at every login and can be read by other devices in the same network.
+- It is recommended to place the ventilation system in a separate network segment (e.g. a VLAN) that only IP-Symcon and the devices that actually need access can reach.
+- Use a separate password for the ventilation system that is not used for any other access.
+- The debug output of the module instance can contain device identifiers and network data of the ventilation system (e.g. security number, MAC address, serial number, production code, IP address, subnet mask, gateway and DNS). Remove this data from debug logs before sharing them (e.g. in a forum or a ticket).
 
 
 <br><br>
