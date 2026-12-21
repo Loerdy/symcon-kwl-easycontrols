@@ -52,6 +52,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 - Die Fehlermeldungen 0x0011 („Es konnten keine Daten abgerufen werden“) und „Zuordnung fehlgeschlagen“ enthalten im Meldungsfenster nur noch die betroffene ID (bei 0x0011 ggf. mit Dateiname) statt kompletter Gerätedaten. Die Daten stehen weiterhin in der Debug-Ausgabe.
 - Die Betriebsart lässt sich jetzt auch per `RequestAction` aus einem Skript mit einem Text-Wert (z. B. `RequestAction($id, "0")`) umschalten. Bisher wurde in diesem Fall nur die Variable geändert, die Anlage aber nicht umgeschaltet. Alle bedienbaren Variablen wandeln den übergebenen Wert jetzt ausdrücklich in ihren Typ um.
 - Die Fehlermeldung 0x0018 von `HELIOS_OperatingMode_Whisper_Set` nennt jetzt den tatsächlich geprüften Bereich für die Dauer (5-180 Minuten statt 5-80).
+- Push-Benachrichtigungen mit mehr als 256 Zeichen werden jetzt nach Zeichen statt nach Bytes aufgeteilt. Bisher konnte ein Umlaut an der Teilungsgrenze zerschnitten werden und kaputt ankommen; außerdem wurde ein Text mit Umlauten unter Umständen unnötig aufgeteilt.
 - `array_key_exists` wird nur noch auf Arrays aufgerufen. Unter PHP 8 führte ein Aufruf mit einem anderen Typ zu einem Fehler (Beitrag von Niels Thole, Pull Request #1).
 
 ## [1.0] - 2019-05-27

@@ -1915,10 +1915,11 @@ class HELIOS extends IPSModule
         if ($this->ReadPropertyBoolean('notif_pushmsg_active') === true) {
             $webFrontInstanceID = $this->ReadPropertyInteger('webfrontinstance_id');
             if (($webFrontInstanceID > 0) && (@IPS_InstanceExists($webFrontInstanceID) === true)) {
-                if (strlen($notificationText) <= 256) {
+                // WFC_PushNotification limits the text to 256 characters
+                if (mb_strlen($notificationText, 'UTF-8') <= 256) {
                     WFC_PushNotification($webFrontInstanceID, $notificationTitle, $notificationText, '', 0);
                 } else {
-                    $notificationTextSPLIT = str_split($notificationText, 256);
+                    $notificationTextSPLIT = mb_str_split($notificationText, 256, 'UTF-8');
                     foreach ($notificationTextSPLIT as $notificationTextSplitPart) {
                         WFC_PushNotification($webFrontInstanceID, $notificationTitle, $notificationTextSplitPart, '', 0);
                         IPS_Sleep(250);
