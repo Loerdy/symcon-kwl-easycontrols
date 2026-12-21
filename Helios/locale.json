@@ -353,7 +353,8 @@
             "Length": "Länge",
             "Not shown, contains password field": "Nicht angezeigt, enthält Passwortfeld",
             "The date format of the device could not be determined - processing is canceled": "Das Datumsformat der Anlage konnte nicht ermittelt werden - Verarbeitung wird abgebrochen",
-            "Device IP or password is not valid - no access to the device": "Geräte-IP oder Passwort ist nicht gültig - kein Zugriff auf die Anlage"
+            "Device IP or password is not valid - no access to the device": "Geräte-IP oder Passwort ist nicht gültig - kein Zugriff auf die Anlage",
+            "Table width is not valid and is not used (allowed: auto or a number with px, %, em or rem)": "Tabellenbreite ist nicht gültig und wird nicht verwendet (erlaubt: auto oder eine Zahl mit px, %, em oder rem)"
         }
     }
 }

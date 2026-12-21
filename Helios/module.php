@@ -382,6 +382,11 @@ class HELIOS extends IPSModule
             return false;
         }
 
+        // check table width (no error status, an invalid value is only left out of the HTML tables)
+        if ((trim($this->ReadPropertyString('html_table_width')) !== '') && ($this->HTMLTableWidth_Get() === '')) {
+            $this->SendDebug(__FUNCTION__, $this->Translate('WARNING') . ' // 0x0046 // ' . $this->Translate('Table width is not valid and is not used (allowed: auto or a number with px, %, em or rem)'), 0, KL_WARNING);
+        }
+
         // check timer interval
         $timerinterval = $this->ReadPropertyInteger('timerinterval');
         if (($timerinterval > 0) && ($timerinterval < 3)) {
@@ -1848,6 +1853,22 @@ class HELIOS extends IPSModule
     }
 
 
+    /**
+     * HTMLTableWidth_Get (returns the configured table width if it is a valid CSS width, otherwise an empty string)
+     *
+     * @return string
+     */
+    private function HTMLTableWidth_Get(): string
+    {
+        $width = trim($this->ReadPropertyString('html_table_width'));
+        if (preg_match('/^(auto|\d+(\.\d+)?(px|%|em|rem))$/i', $width) === 1) {
+            return $width;
+        }
+
+        return '';
+    }
+
+
     private function Messages_HTML_Generate($dataAR, $TextPre)
     {
         $content = false;
@@ -1861,7 +1882,7 @@ class HELIOS extends IPSModule
 
         if (($content === true) && (@count($dataAR) > 0)) {
 
-            $html_table_width = $this->ReadPropertyString('html_table_width');
+            $html_table_width = $this->HTMLTableWidth_Get();
             $color_background_dec = $this->ReadPropertyInteger('html_color_background');
             $color_title = substr('000000' . dechex($this->ReadPropertyInteger('html_color_title')), -6);
             $color_text = substr('000000' . dechex($this->ReadPropertyInteger('html_color_text')), -6);
