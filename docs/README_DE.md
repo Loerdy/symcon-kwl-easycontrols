@@ -32,7 +32,7 @@ Dieses Modul ermöglicht das Auslesen und Steuern von [Helios](https://www.helio
 Zum Auslesen/Steuern der Lüftungsanlage über dieses Modul ist keine Internetverbindung mit dem Helios Cloud-Portal (www.easycontrols.net) erforderlich. Die Kommunikation erfolgt direkt mit der easyControls Steuerung der Lüftungsanlage im lokalen Netzwerk.<br><br> 
 
 **Einstellungsmöglichkeiten in der Modul-Instanz:**
-- Geräte IP
+- Geräte IP (IPv4-Adresse)
 - Geräte Passwort
 - Aktualisierungsintervall der Gerätedaten
 - De/aktivieren von verschiedenen Variablengruppen

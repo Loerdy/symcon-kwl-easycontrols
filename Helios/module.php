@@ -362,9 +362,9 @@ class HELIOS extends IPSModule
             $this->SendDebug(__FUNCTION__, $this->Translate('The configuration is checked'), 0);
         }
 
-        // validate ip address
+        // validate ip address (IPv4 only, the device URLs are built without IPv6 brackets)
         if ($this->ReadPropertyString('deviceip') !== '') {
-            if (filter_var($this->ReadPropertyString('deviceip'), FILTER_VALIDATE_IP) === false) {
+            if (filter_var($this->ReadPropertyString('deviceip'), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
                 $this->InstanceStatus_Set_IfDifferent(201);
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Device IP is not valid'), 0, KL_ERROR);
                 return false;

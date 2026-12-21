@@ -32,7 +32,7 @@ This module provides readout and control of [Helios](https://www.heliosventilato
 No Internet connection to the Helios Cloud Portal (www.easycontrols.net) is required to readout/control the ventilation system via this module. The communication takes place directly with the easyControls control of the ventilation system in the local network.<br><br> 
 
 **Settings in the module instance:**
-- Devices IP address
+- Devices IP address (IPv4)
 - Devices password
 - Update interval of the device data
 - De/activate different variable groups
