@@ -145,7 +145,6 @@
             "Number of error messages in the system": "Anzahl der Fehlermeldungen im System",
             "Number of warning messages in the system": "Anzahl der Warnungsmeldungen im System",
             "WebFront instance ID is invalid or WebFront instance does not exist": "WebFront Instanz-ID ist ungültig oder WebFront Instanz ist nicht vorhanden",
-            "Tile visualization instance ID is invalid or tile visualization instance does not exist": "Kachel-Visualisierungs-Instanz-ID ist ungültig oder Kachel-Visualisierungs-Instanz ist nicht vorhanden",
             "Push notification via tile visualization could not be sent": "Push-Benachrichtigung über die Kachel-Visualisierung konnte nicht gesendet werden",
             "SMTP instance ID is invalid or SMTP instance does not exist": "Die SMTP-Instanz-ID ist ungültig oder die SMTP-Instanz existiert nicht",
             "Script ID is invalid or script does not exist": "Die Skript-ID ist ungültig oder das Skript existiert nicht",

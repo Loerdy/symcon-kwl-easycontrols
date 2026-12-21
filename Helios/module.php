@@ -398,7 +398,7 @@ class HELIOS extends IPSModule
         }
 
         // check notification settings
-        if (($this->ReadPropertyBoolean('notif_pushmsg_active') === true) && ($this->ReadPropertyInteger('webfrontinstance_id') === 0) && ($this->ReadPropertyInteger('tilevisuinstance_id') === 0)) {
+        if (($this->ReadPropertyBoolean('notif_pushmsg_active') === true) && ($this->ReadPropertyInteger('webfrontinstance_id') === 0) && ($this->TileVisuInstance_IsSelected() === false)) {
             $this->InstanceStatus_Set_IfDifferent(207);
             return false;
         }
@@ -440,6 +440,20 @@ class HELIOS extends IPSModule
         if ($this->updateDataActive === true) {
             throw new RuntimeException('Device not reachable');
         }
+    }
+
+
+    /**
+     * TileVisuInstance_IsSelected (the selection "none" of a SelectInstance field is stored as 1, not 0;
+     * therefore only an existing instance counts as selected)
+     *
+     * @return bool
+     */
+    private function TileVisuInstance_IsSelected(): bool
+    {
+        $tileVisuInstanceID = $this->ReadPropertyInteger('tilevisuinstance_id');
+
+        return ($tileVisuInstanceID > 0) && (@IPS_InstanceExists($tileVisuInstanceID) === true);
     }
 
 
@@ -1988,6 +2002,7 @@ class HELIOS extends IPSModule
         if ($this->ReadPropertyBoolean('notif_pushmsg_active') === true) {
             $webFrontInstanceID = $this->ReadPropertyInteger('webfrontinstance_id');
             $tileVisuInstanceID = $this->ReadPropertyInteger('tilevisuinstance_id');
+            $tileVisuSelected = $this->TileVisuInstance_IsSelected();
             if (($webFrontInstanceID > 0) && (@IPS_InstanceExists($webFrontInstanceID) === true)) {
                 // WFC_PushNotification limits the text to 256 characters
                 if (mb_strlen($notificationText, 'UTF-8') <= 256) {
@@ -1999,25 +2014,21 @@ class HELIOS extends IPSModule
                         IPS_Sleep(250);
                     }
                 }
-            } elseif (($webFrontInstanceID !== 0) || ($tileVisuInstanceID === 0)) {
+            } elseif (($webFrontInstanceID !== 0) || ($tileVisuSelected === false)) {
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('WebFront instance ID is invalid or WebFront instance does not exist'), 0, KL_ERROR);
             }
 
-            if ($tileVisuInstanceID > 0) {
-                if (@IPS_InstanceExists($tileVisuInstanceID) === true) {
-                    // VISU_PostNotification limits the text to 256 characters
-                    $notificationTextPartsAR = mb_str_split($notificationText, 256, 'UTF-8');
-                    foreach ($notificationTextPartsAR as $notificationTextPart) {
-                        if (@VISU_PostNotification($tileVisuInstanceID, $notificationTitle, $notificationTextPart, 'Info', 0) === false) {
-                            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0047 // ' . $this->Translate('Push notification via tile visualization could not be sent'), 0, KL_ERROR);
-                            break;
-                        }
-                        if (count($notificationTextPartsAR) > 1) {
-                            IPS_Sleep(250);
-                        }
+            if ($tileVisuSelected === true) {
+                // VISU_PostNotification limits the text to 256 characters
+                $notificationTextPartsAR = mb_str_split($notificationText, 256, 'UTF-8');
+                foreach ($notificationTextPartsAR as $notificationTextPart) {
+                    if (@VISU_PostNotification($tileVisuInstanceID, $notificationTitle, $notificationTextPart, 'Info', 0) === false) {
+                        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0047 // ' . $this->Translate('Push notification via tile visualization could not be sent'), 0, KL_ERROR);
+                        break;
                     }
-                } else {
-                    $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Tile visualization instance ID is invalid or tile visualization instance does not exist'), 0, KL_ERROR);
+                    if (count($notificationTextPartsAR) > 1) {
+                        IPS_Sleep(250);
+                    }
                 }
             }
         }
