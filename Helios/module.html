@@ -198,7 +198,8 @@
             display: grid;
             grid-template-columns: 1fr auto 1fr;
             align-items: center;
-            align-content: center;
+            /* safe: if space is short the temperatures are cut off at the bottom, not at the top */
+            align-content: safe center;
             gap: 6px 12px;
             flex: 1;
             width: 100%;
@@ -223,8 +224,10 @@
             text-align: center;
         }
 
+        /* In narrow tiles the footer wraps, so the status stays visible at the bottom right */
         .helios-footer {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             gap: 4px 24px;
             margin-top: auto;
@@ -325,10 +328,44 @@
             display: none !important;
         }
 
+        /* Narrow and low tiles: temperatures and status, without heat recovery and filter */
+        @container tile (max-width: 360px) and (max-height: 340px) {
+            .helios-footer-item {
+                display: none !important;
+            }
+        }
+
         /* Small tiles: controls and status only */
         @container tile (max-height: 240px) {
             .helios-temps, .helios-footer-item {
                 display: none !important;
+            }
+        }
+
+        /* High, narrow tiles: the short programs, and with more height the fan speeds and components below the
+           temperatures (the week program stays in the large tile) */
+        @container tile (max-width: 639px) and (min-height: 440px) {
+            .helios-programs {
+                display: flex;
+            }
+
+            .helios-programs #heliosWeek {
+                display: none;
+            }
+        }
+
+        @container tile (max-width: 639px) and (min-height: 640px) {
+            .helios-side {
+                display: flex;
+                order: 1;
+            }
+
+            .helios-side #heliosTempList {
+                display: none !important;
+            }
+
+            .helios-footer {
+                order: 2;
             }
         }
 
@@ -965,7 +1002,7 @@
         }
 
         const colors = heliosChartPalette();
-        const margin = {left: 40, right: 8, top: 8, bottom: 22};
+        const margin = {left: 46, right: 8, top: 10, bottom: 28};
         let timeMin = Infinity, timeMax = -Infinity, valueMin = Infinity, valueMax = -Infinity;
         series.forEach(function (entry) {
             entry.points.forEach(function (point) {
@@ -986,10 +1023,10 @@
         const x = function (time) { return margin.left + ((time - timeMin) / (timeMax - timeMin)) * (width - margin.left - margin.right); };
         const y = function (value) { return margin.top + ((valueMax - value) / (valueMax - valueMin)) * (height - margin.top - margin.bottom); };
 
-        const svg = heliosSvg('svg', {width: width, height: height, 'font-size': '0.8em', fill: 'currentColor'});
+        const svg = heliosSvg('svg', {width: width, height: height, 'font-size': '0.95em', fill: 'currentColor'});
         for (let value = valueMin; value <= valueMax; value += step) {
             svg.appendChild(heliosSvg('line', {x1: margin.left, x2: width - margin.right, y1: y(value), y2: y(value), stroke: 'currentColor', 'stroke-opacity': 0.15}));
-            const label = heliosSvg('text', {x: margin.left - 6, y: y(value), 'text-anchor': 'end', 'dominant-baseline': 'middle', 'fill-opacity': 0.6});
+            const label = heliosSvg('text', {x: margin.left - 6, y: y(value), 'text-anchor': 'end', 'dominant-baseline': 'middle', 'fill-opacity': 0.75});
             label.textContent = value.toLocaleString() + '\u00b0';
             svg.appendChild(label);
         }
@@ -998,7 +1035,8 @@
             if (new Date(time * 1000).getHours() % 6 !== 0) {
                 continue;
             }
-            const label = heliosSvg('text', {x: x(time), y: height - 4, 'text-anchor': 'middle', 'fill-opacity': 0.6});
+            // Labels at the right edge are right-aligned, so they are not cut off
+            const label = heliosSvg('text', {x: x(time), y: height - 6, 'text-anchor': (x(time) > width - margin.right - 24) ? 'end' : 'middle', 'fill-opacity': 0.75});
             label.textContent = heliosFormatHour(time);
             svg.appendChild(label);
         }

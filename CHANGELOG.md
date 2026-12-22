@@ -9,6 +9,11 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 ### Geändert
 
 - Eigene Kachel: Im Vollbild ist die mittlere Spalte nur so breit wie ihre Bedienelemente; Meldungen und Temperaturverlauf rücken nach links und werden breiter.
+- Eigene Kachel: Größere Achsenbeschriftung im Temperaturverlauf. Hohe, schmale Kacheln zeigen zusätzlich die Kurzprogramme (ab etwa 440 Pixeln Höhe) sowie Lüfterdrehzahlen und Komponenten (ab etwa 640 Pixeln Höhe).
+
+### Behoben
+
+- Eigene Kachel: In schmalen Kacheln verdrängten Wärmerückgewinnung und Filter den Status aus der Fußzeile.
 
 ## [2.1.0-beta.2] - 2026-12-22
 
