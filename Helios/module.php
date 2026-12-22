@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * @package       Helios
- * @version       2.1.0-beta.1
+ * @version       2.1.0-beta.2
  * @file          module.php (This file is part of IP-Symcon module "Helios")
  * @author        Christoph Bach <info@bayaro.net>
  * @link          https://www.bayaro.net

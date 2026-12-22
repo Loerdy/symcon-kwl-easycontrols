@@ -6,6 +6,8 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 
 ## [Unreleased]
 
+## [2.1.0-beta.2] - 2026-12-22
+
 ### Hinzugefügt
 
 - Eigene Kachel: Auswahl des Wochenprogramms der Anlage im Vollbild und in großen Kacheln (Namen wie im Formular, „Aus“); ist der Wochenplan in IP-Symcon aktiv, weist die Kachel darauf hin, dass die Wahl eines Wochenprogramms 0–4 ihn abschaltet.
