@@ -8,7 +8,8 @@
             margin: 0;
         }
 
-        /* The layout follows the size of the tile (same detection as the player tile of the Music Assistant module) */
+        /* The layout follows the size of the tile (container queries like the player tile of the Music Assistant module):
+           small, normal, large (two columns) and full screen (three columns) */
         body {
             container-name: tile;
             container-type: size;
@@ -273,20 +274,21 @@
             }
         }
 
-        /* Full screen view or large tile in landscape format: left the device image with fan speeds, temperatures
-           and components as lists, in the middle the controls, on the right the messages */
-        @container tile (min-width: 760px) and (min-height: 460px) and (min-aspect-ratio: 5 / 4) {
+        /* Large tile (any aspect ratio): left the device image with fan speeds, temperatures and components as lists,
+           on the right the controls, short programs, messages and presets; each preset field gets its own row */
+        @container tile (min-width: 640px) and (min-height: 460px) {
             .helios-tile {
                 --fullscreen-padding: clamp(24px, 4cqh, 48px);
                 display: grid;
-                grid-template-columns: auto minmax(0, 1.6fr) minmax(0, 1fr);
-                grid-template-rows: auto auto auto 1fr auto;
+                grid-template-columns: auto minmax(0, 1fr);
+                grid-template-rows: auto auto auto auto 1fr auto;
                 grid-template-areas:
-                    "image name     service"
-                    "image controls service"
-                    "side  programs service"
-                    "side  presets  service"
-                    "footer footer  footer";
+                    "image name"
+                    "image controls"
+                    "side  programs"
+                    "side  service"
+                    "side  presets"
+                    "footer footer";
                 column-gap: clamp(32px, 4cqi, 72px);
                 row-gap: clamp(16px, 3cqh, 32px);
                 padding: var(--fullscreen-padding);
@@ -319,6 +321,7 @@
             .helios-presets {
                 grid-area: presets;
                 display: grid;
+                grid-template-columns: auto minmax(0, 18em) auto;
                 align-self: start;
             }
 
@@ -331,7 +334,6 @@
             .helios-service {
                 grid-area: service;
                 display: flex;
-                padding-top: 32px;
             }
 
             /* The temperatures are shown as list in the left column instead */
@@ -351,6 +353,29 @@
 
             .helios-input {
                 height: 44px;
+            }
+        }
+
+        /* Full screen view: three columns, in the middle the controls with all preset fields of a row side by side,
+           on the right the messages (below the icons of the tile visualization) */
+        @container tile (min-width: 1400px) and (min-height: 560px) {
+            .helios-tile {
+                grid-template-columns: auto minmax(0, 1.6fr) minmax(0, 1fr);
+                grid-template-rows: auto auto auto 1fr auto;
+                grid-template-areas:
+                    "image name     service"
+                    "image controls service"
+                    "side  programs service"
+                    "side  presets  service"
+                    "footer footer  footer";
+            }
+
+            .helios-presets {
+                grid-template-columns: auto auto auto auto auto auto;
+            }
+
+            .helios-service {
+                padding-top: 32px;
             }
         }
     </style>
