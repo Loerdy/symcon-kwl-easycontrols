@@ -123,6 +123,9 @@ trait HeliosHelperTile
         $stateAR['operatingMode'] = $this->Tile_VariableFormatted_Get('OperatingMode');
         $stateAR['fanLevelCaption'] = $this->Translate('Fan level');
         $stateAR['fanLevel'] = $this->Tile_VariableFormatted_Get('FanLevel');
+        // Small tiles show only the number of the fan level instead of its profile text
+        $fanLevelID = $this->Tile_VariableID_Get('FanLevel');
+        $stateAR['fanLevelNumber'] = ($fanLevelID > 0) ? (string)GetValue($fanLevelID) : null;
         $stateAR['fanLevelPercent'] = $this->Tile_VariableFormatted_Get('FanLevelPercent');
 
         $stateAR['temperatures'] = array(
@@ -133,7 +136,12 @@ trait HeliosHelperTile
         );
 
         $stateAR['heatRecoveryCaption'] = $this->Translate('Heat recovery efficiency');
-        $stateAR['heatRecovery'] = $this->Tile_VariableFormatted_Get('HeatRecoveryEfficiency');
+        // The profile HELIOS.HeatRecoveryEfficiency has no suffix, the unit is only part of the variable name
+        $heatRecovery = $this->Tile_VariableFormatted_Get('HeatRecoveryEfficiency');
+        if (($heatRecovery !== null) && (strpos($heatRecovery, '%') === false)) {
+            $heatRecovery .= ' %';
+        }
+        $stateAR['heatRecovery'] = $heatRecovery;
         $stateAR['filterCaption'] = $this->Translate('Filter');
         $stateAR['filter'] = $this->Tile_VariableFormatted_Get('FilterRemainingTime');
         $stateAR['filterWarning'] = ($this->Tile_VariableBool_Get('FilterRemainingTimeBOOL') === true);

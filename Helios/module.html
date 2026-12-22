@@ -20,10 +20,12 @@
             font-size: var(--font-size, 14px);
         }
 
+        /* Status on the left: the top right corner is used by the icons of the tile visualization */
         .helios-head {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 12px;
+            min-width: 0;
         }
 
         .helios-name {
@@ -34,7 +36,6 @@
         }
 
         .helios-status {
-            margin-left: auto;
             display: flex;
             align-items: center;
             gap: 6px;
@@ -71,9 +72,21 @@
             gap: 8px 24px;
         }
 
+        #heliosFan {
+            min-width: 0;
+            max-width: 100%;
+        }
+
         .helios-fan-value {
             font-size: 1.8em;
             font-weight: 700;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        #heliosFanLevelShort {
+            display: none;
         }
 
         .helios-fan-percent {
@@ -83,9 +96,6 @@
             opacity: 0.7;
         }
 
-        .helios-mode {
-            text-align: right;
-        }
 
         .helios-temps {
             display: grid;
@@ -94,6 +104,9 @@
             align-content: center;
             gap: 6px 12px;
             flex: 1;
+            width: 100%;
+            max-width: 640px;
+            margin: 0 auto;
         }
 
         .helios-temp-value {
@@ -129,6 +142,23 @@
         [hidden] {
             display: none !important;
         }
+
+        /* Small tiles: only status and fan level */
+        @media (max-height: 240px) {
+            .helios-mode, .helios-temps, .helios-footer {
+                display: none !important;
+            }
+        }
+
+        @media (max-width: 300px) {
+            #heliosFanLevel {
+                display: none;
+            }
+
+            #heliosFanLevelShort {
+                display: inline;
+            }
+        }
     </style>
 </head>
 <body>
@@ -145,7 +175,7 @@
         <div id="heliosFan">
             <div class="helios-caption" id="heliosFanCaption"></div>
             <div class="helios-fan-value">
-                <span id="heliosFanLevel"></span><span class="helios-fan-percent" id="heliosFanPercent"></span>
+                <span id="heliosFanLevel"></span><span id="heliosFanLevelShort"></span><span class="helios-fan-percent" id="heliosFanPercent"></span>
             </div>
         </div>
         <div class="helios-mode" id="heliosMode">
@@ -228,6 +258,7 @@
 
         heliosText('heliosFanCaption', state.fanLevelCaption);
         heliosText('heliosFanLevel', state.fanLevel ?? '-');
+        heliosText('heliosFanLevelShort', state.fanLevelNumber ?? state.fanLevel ?? '-');
         heliosText('heliosFanPercent', state.fanLevelPercent);
 
         heliosText('heliosModeCaption', state.operatingModeCaption);
