@@ -6,6 +6,10 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-22
+
+Enthält außerdem alle Änderungen aus 2.1.0-beta.1 und 2.1.0-beta.2 (siehe unten).
+
 ### Hinzugefügt
 
 - Eigene Kachel: Auswahl des Filter-Wechselintervalls der Anlage (3-12 Monate) neben den Reset-Knöpfen in großen Kacheln und im Vollbild. Ist an der Anlage kein gültiges Intervall eingestellt (z. B. 0), zeigt die Auswahl „Nicht eingestellt“.
