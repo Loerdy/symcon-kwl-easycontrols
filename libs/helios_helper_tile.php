@@ -296,6 +296,20 @@ trait HeliosHelperTile
         $stateAR['messagesHint'] = $this->Translate('The texts of the messages are only available with the option "Show variables with device information".');
         $stateAR['errorResetCaption'] = $this->Translate('Error messages - Reset');
         $stateAR['filterResetCaption'] = $this->Translate('Filter - Reset');
+
+        // Filter change interval of the device (3-12 months, like Filter_ChangeInterval_Set); a value outside, e.g. 0
+        // when the interval was never set at the device, is shown as "Not set" and cannot be selected again
+        $stateAR['filterIntervalCaption'] = $this->Translate('Filter - Change interval');
+        $filterInterval = $this->Tile_VariableInteger_Get('FilterChangeInterval');
+        $stateAR['filterInterval'] = $filterInterval;
+        $filterIntervalsAR = array();
+        if (($filterInterval !== null) && (($filterInterval < 3) || ($filterInterval > 12))) {
+            $filterIntervalsAR[] = array('value' => $filterInterval, 'caption' => $this->Translate('Not set'), 'disabled' => true);
+        }
+        for ($months = 3; $months <= 12; $months++) {
+            $filterIntervalsAR[] = array('value' => $months, 'caption' => $months . ' ' . $this->Translate('months'));
+        }
+        $stateAR['filterIntervals'] = $filterIntervalsAR;
         $stateAR['confirmCaption'] = $this->Translate('Tap again to confirm');
 
         return $stateAR;

@@ -204,6 +204,7 @@
             "Invalid parameter value": "Ungültiger Parameterwert",
             "The filter change interval of the device is not set - set the interval first": "Das Filter-Wechselintervall der Anlage ist nicht eingestellt - zuerst das Intervall einstellen",
             "Change interval": "Wechselintervall",
+            "Not set": "Nicht eingestellt",
             "Change interval (min-max)": "Wechselintervall (min-max)",
             "The specified time is invalid": "Die angegebene Uhrzeit ist ungültig",
             "Valid timestamp format = HH:MM": "Gültiges Zeitstempelformat = SS:MM",

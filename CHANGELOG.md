@@ -6,6 +6,10 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 
 ## [Unreleased]
 
+### Hinzugefügt
+
+- Eigene Kachel: Auswahl des Filter-Wechselintervalls der Anlage (3-12 Monate) neben den Reset-Knöpfen in großen Kacheln und im Vollbild. Ist an der Anlage kein gültiges Intervall eingestellt (z. B. 0), zeigt die Auswahl „Nicht eingestellt“.
+
 ### Geändert
 
 - Eigene Kachel: Im Vollbild ist die mittlere Spalte nur so breit wie ihre Bedienelemente; Meldungen und Temperaturverlauf rücken nach links und werden breiter.

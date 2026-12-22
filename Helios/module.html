@@ -565,6 +565,10 @@
             <ul class="helios-message-list" id="heliosMessageList"></ul>
             <div class="helios-caption" id="heliosMessagesInfo"></div>
         </div>
+        <div class="helios-control" id="heliosFilterInterval">
+            <div class="helios-caption" id="heliosFilterIntervalCaption"></div>
+            <div id="heliosFilterIntervalField"></div>
+        </div>
         <div class="helios-buttons">
             <button class="helios-button" id="heliosErrorReset" type="button" data-ident="ErrorMsgsReset"></button>
             <button class="helios-button" id="heliosFilterReset" type="button" data-ident="FilterReset"></button>
@@ -733,6 +737,7 @@
         options.forEach(function (option) {
             const element = heliosElement('option', '', option.caption ?? option.value);
             element.value = String(option.value);
+            element.disabled = (option.disabled === true);
             select.appendChild(element);
         });
         select.addEventListener('change', function () {
@@ -925,6 +930,24 @@
                 button.textContent = button.dataset.caption;
             }
         });
+
+        // Filter change interval; the options change when the device reports a value outside 3-12 ("Not set")
+        const intervals = Array.isArray(state.filterIntervals) ? state.filterIntervals : [];
+        const intervalExists = heliosExists(state.filterInterval) && (intervals.length > 0);
+        heliosShow('heliosFilterInterval', intervalExists);
+        if (intervalExists) {
+            heliosText('heliosFilterIntervalCaption', state.filterIntervalCaption);
+            const field = document.getElementById('heliosFilterIntervalField');
+            const key = JSON.stringify(intervals);
+            if (field.dataset.options !== key) {
+                field.textContent = '';
+                field.appendChild(heliosSelect('FilterChangeInterval', intervals, function (value) {
+                    requestAction('FilterChangeInterval', Number(value));
+                }));
+                field.dataset.options = key;
+            }
+            heliosSetField(field, 'FilterChangeInterval', state.filterInterval);
+        }
 
         heliosText('heliosMessagesCaption', state.messagesCaption);
         const list = document.getElementById('heliosMessageList');
