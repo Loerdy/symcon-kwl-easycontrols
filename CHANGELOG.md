@@ -13,6 +13,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 
 ### Behoben
 
+- Konfigurationsformular: Die Überschrift zeigte fest „Helios v1.0“; sie zeigt jetzt Version und Build der installierten Library (z. B. „Helios v2.1 (Build 0)“).
 - Eigene Kachel: In schmalen Kacheln verdrängten Wärmerückgewinnung und Filter den Status aus der Fußzeile.
 - Urlaubsbetrieb mit Voreinstellungen: Ein Urlaubsbeginn am heutigen Tag wurde als „in der Vergangenheit“ abgelehnt (Fehler 0x0031), weil das Datum (0:00 Uhr) mit der aktuellen Uhrzeit verglichen wurde. Abgelehnt werden jetzt nur noch Tage vor heute.
 - Party- und Ruhebetrieb mit Voreinstellungen: Die Fehlermeldung 0x0035 (ungültige Dauer) nannte als Dauer die Lüfterstufe und als erlaubten Bereich die Lüfterstufen-Grenzen; sie nennt jetzt die eingestellte Dauer und den Bereich 5-180 Minuten.

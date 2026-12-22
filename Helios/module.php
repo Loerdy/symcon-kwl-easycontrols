@@ -1301,10 +1301,21 @@ class HELIOS extends IPSModule
     {
         $DebugActive = $this->ReadPropertyBoolean('debug');
 
+        // Version and build of the library from library.json, so the form does not have to be changed with a release
+        $FormTitle = 'Helios';
+        if (IPS_LibraryExists('{859431EC-ED2E-457A-A528-FD6E9C927D66}') === true) {
+            $LibraryAR = IPS_GetLibrary('{859431EC-ED2E-457A-A528-FD6E9C927D66}');
+            $FormTitle .= ' v' . $LibraryAR['Version'] . ' (Build ' . $LibraryAR['Build'] . ')';
+        }
+        $FormTitleJSON = json_encode($FormTitle);
+        if ($FormTitleJSON === false) {
+            $FormTitleJSON = '"Helios"';
+        }
+
         $FormData = '{
 	"elements":
 	[
-		{ "type": "Label", "label": "Helios v1.0" },
+		{ "type": "Label", "label": ' . $FormTitleJSON . ' },
 		{ "type": "Label", "label": "___________________________________________________________________________________________" },
 		{ "type": "ValidationTextBox", "name": "deviceip", "caption": "Device IP-Address" },
 		{ "type": "PasswordTextBox", "name": "devicepassword", "caption": "Device Password" },
