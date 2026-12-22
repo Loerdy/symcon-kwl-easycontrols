@@ -3987,7 +3987,7 @@ class HELIOS extends IPSModule
             return false;
         }
         if (($duration < 5) || ($duration > 180)) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0035 // ' . $this->Translate('The set duration is shorter or longer than the allowed duration - processing is aborted') . ' // ' . $this->Translate('Defined duration') . ' = ' . $fanlevel . ' // ' . $this->Translate('Duration (min-max)') . ' = ' . $FanLevelMIN . '-' . $FanLevelMAX, 0, KL_ERROR);
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0035 // ' . $this->Translate('The set duration is shorter or longer than the allowed duration - processing is aborted') . ' // ' . $this->Translate('Defined duration') . ' = ' . $duration . ' // ' . $this->Translate('Duration (min-max)') . ' = 5-180', 0, KL_ERROR);
             $this->OperatingMode_Get();
             return false;
         }
@@ -4290,7 +4290,7 @@ class HELIOS extends IPSModule
             return false;
         }
         if (($duration < 5) || ($duration > 180)) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0035 // ' . $this->Translate('The set duration is shorter or longer than the allowed duration - processing is aborted') . ' // ' . $this->Translate('Defined duration') . ' = ' . $fanlevel . ' // ' . $this->Translate('Duration (min-max)') . ' = ' . $FanLevelMIN . '-' . $FanLevelMAX, 0, KL_ERROR);
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0035 // ' . $this->Translate('The set duration is shorter or longer than the allowed duration - processing is aborted') . ' // ' . $this->Translate('Defined duration') . ' = ' . $duration . ' // ' . $this->Translate('Duration (min-max)') . ' = 5-180', 0, KL_ERROR);
             $this->OperatingMode_Get();
             return false;
         }
