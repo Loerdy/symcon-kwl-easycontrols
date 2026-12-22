@@ -144,6 +144,29 @@ trait HeliosHelperTile
         );
         $stateAR['remainingTime'] = $this->Tile_VariableFormatted_Get('OperatingModeRemainingTime');
 
+        // Presets of party and whisper mode (existing preset variables); the limits are the same as checked
+        // by OperatingMode_Party_SetWithPresets/OperatingMode_Whisper_SetWithPresets
+        $stateAR['durationCaption'] = $this->Translate('Duration');
+        $stateAR['minutesCaption'] = $this->Translate('minutes');
+        $stateAR['durationMin'] = 5;
+        $stateAR['durationMax'] = 180;
+        $presetsAR = array();
+        foreach (array('Party' => 'Party mode', 'Whisper' => 'Whisper mode') as $program => $caption) {
+            $durationIdent = 'OperatingModePreset' . $program . 'Duration';
+            $fanLevelIdent = 'OperatingModePreset' . $program . 'FanLevel';
+            if (($this->Tile_VariableID_Get($durationIdent) === 0) || ($this->Tile_VariableID_Get($fanLevelIdent) === 0)) {
+                continue;
+            }
+            $presetsAR[] = array(
+                'caption'       => $this->Translate($caption),
+                'durationIdent' => $durationIdent,
+                'duration'      => $this->Tile_VariableInteger_Get($durationIdent),
+                'fanLevelIdent' => $fanLevelIdent,
+                'fanLevel'      => $this->Tile_VariableInteger_Get($fanLevelIdent)
+            );
+        }
+        $stateAR['presets'] = $presetsAR;
+
         $stateAR['temperatures'] = array(
             'outdoor' => array('caption' => $this->Translate('Outdoor air'), 'value' => $this->Tile_VariableFormatted_Get('TemperatureOutdoorAir')),
             'supply'  => array('caption' => $this->Translate('Supply air'), 'value' => $this->Tile_VariableFormatted_Get('TemperatureSupplyAir')),

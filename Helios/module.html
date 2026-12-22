@@ -89,8 +89,41 @@
         }
 
         /* Only shown in the full screen view */
-        .helios-image-box, .helios-programs {
+        .helios-image-box, .helios-programs, .helios-presets {
             display: none;
+        }
+
+        .helios-presets {
+            flex-wrap: wrap;
+            gap: 12px 48px;
+        }
+
+        .helios-preset-fields {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px 12px;
+        }
+
+        .helios-input {
+            box-sizing: border-box;
+            height: 32px;
+            padding: 0 8px;
+            border: 1px solid var(--content-color);
+            border-radius: 6px;
+            background: transparent;
+            color: var(--content-color);
+            font-family: inherit;
+            font-size: 1em;
+        }
+
+        .helios-input option {
+            background-color: var(--card-color, #ffffff);
+            color: var(--content-color);
+        }
+
+        input.helios-input {
+            width: 5em;
         }
 
         .helios-image {
@@ -184,54 +217,61 @@
             }
         }
 
-        /* Full screen view or large tile in landscape format: device image on the left, extended controls on the right */
+        /* Full screen view or large tile in landscape format: device image at the top right, extended controls */
         @container tile (min-width: 760px) and (min-height: 460px) and (min-aspect-ratio: 5 / 4) {
             .helios-tile {
                 --fullscreen-padding: clamp(24px, 4cqh, 48px);
                 display: grid;
-                grid-template-columns: auto minmax(0, 1fr);
-                grid-template-rows: auto auto auto 1fr auto;
+                grid-template-columns: minmax(0, 1fr) auto;
+                grid-template-rows: auto auto auto auto 1fr auto;
                 column-gap: clamp(32px, 4cqi, 72px);
                 row-gap: clamp(16px, 3cqh, 32px);
                 padding: var(--fullscreen-padding);
             }
 
-            .helios-tile > :not(.helios-image-box) {
-                grid-column: 2;
-            }
-
             /* Fixed rows, so the footer stays at the bottom when the name is hidden */
             .helios-name {
+                grid-column: 1;
                 grid-row: 1;
             }
 
             .helios-controls {
+                grid-column: 1;
                 grid-row: 2;
             }
 
             .helios-programs {
+                grid-column: 1;
                 grid-row: 3;
             }
 
-            .helios-temps {
+            .helios-presets {
+                grid-column: 1;
                 grid-row: 4;
             }
 
-            .helios-footer {
+            .helios-temps {
+                grid-column: 1 / -1;
                 grid-row: 5;
             }
 
-            .helios-image-box {
-                display: flex;
-                grid-column: 1;
-                grid-row: 1 / -1;
-                align-items: center;
-                justify-content: center;
-                width: min(40cqi, calc(100cqh - 2 * var(--fullscreen-padding)));
-                height: calc(100cqh - 2 * var(--fullscreen-padding));
+            .helios-footer {
+                grid-column: 1 / -1;
+                grid-row: 6;
             }
 
-            .helios-programs {
+            /* Below the icons of the tile visualization */
+            .helios-image-box {
+                display: flex;
+                grid-column: 2;
+                grid-row: 1 / 5;
+                align-items: flex-start;
+                justify-content: flex-end;
+                margin-top: 24px;
+                height: clamp(120px, 30cqh, 280px);
+            }
+
+            .helios-programs, .helios-presets {
                 display: flex;
             }
 
@@ -246,8 +286,12 @@
                 padding: 0 16px;
             }
 
+            .helios-input {
+                height: 44px;
+            }
+
             .helios-temps {
-                margin: 0;
+                margin: 0 auto;
             }
         }
     </style>
@@ -279,6 +323,8 @@
         <div><span class="helios-caption" id="heliosProgramsCaption"></span> <span id="heliosRemainingTime"></span></div>
         <div class="helios-buttons" id="heliosProgramButtons"></div>
     </div>
+
+    <div class="helios-presets" id="heliosPresets"></div>
 
     <div class="helios-temps" id="heliosTemps">
         <div id="heliosTempOutdoor">
@@ -401,6 +447,82 @@
         });
     }
 
+    // Presets of the short programs: duration in minutes and fan level, written to the existing preset variables
+    function heliosRenderPresets(state) {
+        const container = document.getElementById('heliosPresets');
+        const presets = Array.isArray(state.presets) ? state.presets : [];
+        const levels = Array.isArray(state.fanLevels) ? state.fanLevels : [];
+        const key = JSON.stringify([presets.map(function (preset) { return [preset.caption, preset.durationIdent, preset.fanLevelIdent]; }), levels, state.durationCaption, state.fanLevelCaption, state.minutesCaption]);
+        if (container.dataset.presets !== key) {
+            container.textContent = '';
+            presets.forEach(function (preset) {
+                const block = document.createElement('div');
+                block.className = 'helios-control';
+                const caption = document.createElement('div');
+                caption.className = 'helios-caption';
+                caption.textContent = String(preset.caption ?? '');
+                block.appendChild(caption);
+
+                const fields = document.createElement('div');
+                fields.className = 'helios-preset-fields';
+
+                const durationLabel = document.createElement('span');
+                durationLabel.textContent = String(state.durationCaption ?? '');
+                const duration = document.createElement('input');
+                duration.type = 'number';
+                duration.className = 'helios-input';
+                duration.min = String(state.durationMin);
+                duration.max = String(state.durationMax);
+                duration.step = '1';
+                duration.dataset.ident = String(preset.durationIdent);
+                duration.addEventListener('change', function () {
+                    let value = Math.round(Number(duration.value));
+                    if (!Number.isFinite(value)) {
+                        return;
+                    }
+                    value = Math.min(Math.max(value, Number(state.durationMin)), Number(state.durationMax));
+                    duration.value = String(value);
+                    requestAction(String(preset.durationIdent), value);
+                });
+                const minutes = document.createElement('span');
+                minutes.className = 'helios-caption';
+                minutes.textContent = String(state.minutesCaption ?? '');
+
+                const fanLabel = document.createElement('span');
+                fanLabel.textContent = String(state.fanLevelCaption ?? '');
+                const fanLevel = document.createElement('select');
+                fanLevel.className = 'helios-input';
+                fanLevel.dataset.ident = String(preset.fanLevelIdent);
+                levels.forEach(function (level) {
+                    const option = document.createElement('option');
+                    option.value = String(level.value);
+                    option.textContent = String(level.caption ?? level.value);
+                    fanLevel.appendChild(option);
+                });
+                fanLevel.addEventListener('change', function () {
+                    requestAction(String(preset.fanLevelIdent), Number(fanLevel.value));
+                });
+
+                fields.append(durationLabel, duration, minutes, fanLabel, fanLevel);
+                block.appendChild(fields);
+                container.appendChild(block);
+            });
+            container.dataset.presets = key;
+        }
+
+        presets.forEach(function (preset) {
+            const duration = container.querySelector('input[data-ident="' + CSS.escape(String(preset.durationIdent)) + '"]');
+            if (duration && (document.activeElement !== duration) && heliosExists(preset.duration)) {
+                duration.value = String(preset.duration);
+            }
+            const fanLevel = container.querySelector('select[data-ident="' + CSS.escape(String(preset.fanLevelIdent)) + '"]');
+            if (fanLevel && (document.activeElement !== fanLevel) && heliosExists(preset.fanLevel)) {
+                fanLevel.value = String(preset.fanLevel);
+            }
+        });
+        heliosShow('heliosPresets', presets.length > 0);
+    }
+
     function heliosSetImage(image) {
         const exists = (typeof image === 'string') && (image !== '');
         if (exists) {
@@ -439,6 +561,7 @@
         // The remaining time is only meaningful while a short program is running
         heliosText('heliosRemainingTime', special ? state.remainingTime : '');
         heliosShow('heliosPrograms', heliosExists(state.operatingModeValue));
+        heliosRenderPresets(state);
 
         const temperatures = state.temperatures ?? {};
         let anyTemperature = false;
