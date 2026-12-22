@@ -169,6 +169,7 @@
             <span class="helios-dot"></span>
             <span class="helios-status-text" id="heliosStatusText"></span>
         </span>
+        <span class="helios-warn" id="heliosMessages"></span>
     </div>
 
     <div class="helios-main">
@@ -213,10 +214,6 @@
         <div class="helios-footer-item" id="heliosFilter">
             <span class="helios-caption" id="heliosFilterCaption"></span>
             <span id="heliosFilterValue"></span>
-        </div>
-        <div class="helios-footer-item" id="heliosMessages">
-            <span class="helios-caption" id="heliosMessagesCaption"></span>
-            <span id="heliosMessagesValue"></span>
         </div>
     </div>
 </div>
@@ -282,16 +279,12 @@
         document.getElementById('heliosFilterValue').classList.toggle('helios-warn', state.filterWarning === true);
         heliosShow('heliosFilter', heliosExists(state.filter));
 
-        heliosText('heliosMessagesCaption', state.messagesCaption);
+        // Pending messages are shown next to the status, only if there are any
         const messages = Array.isArray(state.messages) ? state.messages : [];
-        const messagesValue = document.getElementById('heliosMessagesValue');
-        if (messages.length === 0) {
-            messagesValue.textContent = String(state.noMessagesText ?? '');
-            messagesValue.classList.remove('helios-warn');
-        } else {
-            messagesValue.textContent = messages.map(function (message) { return String(message.text ?? ''); }).join(', ');
-            messagesValue.classList.toggle('helios-warn', messages.some(function (message) { return message.level !== 'info'; }));
-        }
+        const messagesElement = document.getElementById('heliosMessages');
+        messagesElement.textContent = messages.map(function (message) { return String(message.text ?? ''); }).join(', ');
+        messagesElement.classList.toggle('helios-warn', messages.some(function (message) { return message.level !== 'info'; }));
+        heliosShow('heliosMessages', messages.length > 0);
     }
 
     function handleMessage(data) {

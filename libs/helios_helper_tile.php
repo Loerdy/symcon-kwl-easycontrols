@@ -156,9 +156,7 @@ trait HeliosHelperTile
         if ($this->Tile_VariableBool_Get('SystemInfo') === true) {
             $messagesAR[] = array('text' => $this->Translate('Info'), 'level' => 'info');
         }
-        $stateAR['messagesCaption'] = $this->Translate('Messages');
         $stateAR['messages'] = $messagesAR;
-        $stateAR['noMessagesText'] = $this->Translate('No messages');
 
         return $stateAR;
     }
