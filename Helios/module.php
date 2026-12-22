@@ -5443,6 +5443,7 @@ class HELIOS extends IPSModule
             $resultAR['Messages']['Status'] = $this->System_Messages_Status_Get();
             $resultAR['Messages']['Warning'] = $this->System_Messages_Warning_Get();
             $resultAR['Messages']['WarningCount'] = $this->System_Messages_WarningCount_Get();
+            $this->Tile_Messages_Buffer($resultAR['Messages']);
             $resultAR['ProductionCode'] = $this->System_ProductionCode_Get();
             $resultAR['SecurityNumber'] = $this->System_SecurityNumber_Get();
             $resultAR['SensorControlSleepMode']['State'] = $this->System_SensorControlSleepMode_Get();

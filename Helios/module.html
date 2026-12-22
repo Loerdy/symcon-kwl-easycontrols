@@ -89,13 +89,31 @@
         }
 
         /* Only shown in the full screen view */
-        .helios-image-box, .helios-programs, .helios-presets {
+        .helios-image-box, .helios-programs, .helios-presets, .helios-service {
             display: none;
         }
 
         .helios-presets {
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .helios-service {
             flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: space-between;
             gap: 12px 48px;
+        }
+
+        .helios-message-list {
+            margin: 0;
+            padding-left: 1.2em;
+        }
+
+        .helios-button.helios-confirm {
+            border-color: var(--error-color, #d32f2f);
+            color: var(--error-color, #d32f2f);
+            opacity: 1;
         }
 
         .helios-preset-fields {
@@ -217,61 +235,64 @@
             }
         }
 
-        /* Full screen view or large tile in landscape format: device image at the top right, extended controls */
+        /* Full screen view or large tile in landscape format: device image at the top left, extended controls */
         @container tile (min-width: 760px) and (min-height: 460px) and (min-aspect-ratio: 5 / 4) {
             .helios-tile {
                 --fullscreen-padding: clamp(24px, 4cqh, 48px);
                 display: grid;
-                grid-template-columns: minmax(0, 1fr) auto;
-                grid-template-rows: auto auto auto auto 1fr auto;
+                grid-template-columns: auto minmax(0, 1fr);
+                grid-template-rows: auto auto auto auto auto 1fr auto;
                 column-gap: clamp(32px, 4cqi, 72px);
                 row-gap: clamp(16px, 3cqh, 32px);
                 padding: var(--fullscreen-padding);
             }
 
-            /* Fixed rows, so the footer stays at the bottom when the name is hidden */
+            /* Fixed rows, so the footer stays at the bottom when the name or other parts are hidden */
             .helios-name {
-                grid-column: 1;
+                grid-column: 2;
                 grid-row: 1;
             }
 
             .helios-controls {
-                grid-column: 1;
+                grid-column: 2;
                 grid-row: 2;
             }
 
             .helios-programs {
-                grid-column: 1;
+                grid-column: 2;
                 grid-row: 3;
             }
 
             .helios-presets {
-                grid-column: 1;
+                grid-column: 2;
                 grid-row: 4;
             }
 
-            .helios-temps {
+            .helios-service {
                 grid-column: 1 / -1;
                 grid-row: 5;
             }
 
-            .helios-footer {
+            .helios-temps {
                 grid-column: 1 / -1;
                 grid-row: 6;
             }
 
-            /* Below the icons of the tile visualization */
+            .helios-footer {
+                grid-column: 1 / -1;
+                grid-row: 7;
+            }
+
             .helios-image-box {
                 display: flex;
-                grid-column: 2;
+                grid-column: 1;
                 grid-row: 1 / 5;
                 align-items: flex-start;
-                justify-content: flex-end;
-                margin-top: 24px;
+                justify-content: flex-start;
                 height: clamp(120px, 30cqh, 280px);
             }
 
-            .helios-programs, .helios-presets {
+            .helios-programs, .helios-presets, .helios-service {
                 display: flex;
             }
 
@@ -325,6 +346,17 @@
     </div>
 
     <div class="helios-presets" id="heliosPresets"></div>
+
+    <div class="helios-service" id="heliosService">
+        <div class="helios-control" id="heliosMessageBox">
+            <div class="helios-caption" id="heliosMessagesCaption"></div>
+            <ul class="helios-message-list" id="heliosMessageList"></ul>
+        </div>
+        <div class="helios-buttons">
+            <button class="helios-button" id="heliosErrorReset" type="button" data-ident="ErrorMsgsReset"></button>
+            <button class="helios-button" id="heliosFilterReset" type="button" data-ident="FilterReset"></button>
+        </div>
+    </div>
 
     <div class="helios-temps" id="heliosTemps">
         <div id="heliosTempOutdoor">
@@ -523,6 +555,49 @@
         heliosShow('heliosPresets', presets.length > 0);
     }
 
+    // Resets need a second tap within 5 seconds; the first tap only shows the confirmation text
+    let heliosConfirmCaption = '';
+    function heliosConfirmButton(button) {
+        button.addEventListener('click', function () {
+            if (button.classList.contains('helios-confirm')) {
+                clearTimeout(button.heliosTimer);
+                button.classList.remove('helios-confirm');
+                button.textContent = button.dataset.caption;
+                requestAction(button.dataset.ident, true);
+                return;
+            }
+            button.classList.add('helios-confirm');
+            button.textContent = heliosConfirmCaption;
+            button.heliosTimer = setTimeout(function () {
+                button.classList.remove('helios-confirm');
+                button.textContent = button.dataset.caption;
+            }, 5000);
+        });
+    }
+
+    function heliosRenderService(state) {
+        heliosConfirmCaption = String(state.confirmCaption ?? '');
+        [['heliosErrorReset', state.errorResetCaption], ['heliosFilterReset', state.filterResetCaption]].forEach(function (entry) {
+            const button = document.getElementById(entry[0]);
+            button.dataset.caption = String(entry[1] ?? '');
+            if (!button.classList.contains('helios-confirm')) {
+                button.textContent = button.dataset.caption;
+            }
+        });
+
+        heliosText('heliosMessagesCaption', state.messagesCaption);
+        const list = document.getElementById('heliosMessageList');
+        const texts = Array.isArray(state.messageTexts) ? state.messageTexts : [];
+        list.textContent = '';
+        texts.forEach(function (message) {
+            const item = document.createElement('li');
+            item.textContent = String(message.text ?? '');
+            item.classList.toggle('helios-warn', message.level !== 'info');
+            list.appendChild(item);
+        });
+        heliosShow('heliosMessageBox', texts.length > 0);
+    }
+
     function heliosSetImage(image) {
         const exists = (typeof image === 'string') && (image !== '');
         if (exists) {
@@ -562,6 +637,7 @@
         heliosText('heliosRemainingTime', special ? state.remainingTime : '');
         heliosShow('heliosPrograms', heliosExists(state.operatingModeValue));
         heliosRenderPresets(state);
+        heliosRenderService(state);
 
         const temperatures = state.temperatures ?? {};
         let anyTemperature = false;
@@ -604,6 +680,9 @@
         heliosSetActive(this.parentElement, this);
         requestAction('OperatingMode', 1);
     });
+
+    heliosConfirmButton(document.getElementById('heliosErrorReset'));
+    heliosConfirmButton(document.getElementById('heliosFilterReset'));
 
     heliosSetImage(__HELIOS_IMAGE__);
     heliosRender(__HELIOS_INITIAL_STATE__);

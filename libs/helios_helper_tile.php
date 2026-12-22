@@ -197,7 +197,46 @@ trait HeliosHelperTile
         }
         $stateAR['messages'] = $messagesAR;
 
+        // Texts of the pending messages (only available with "Show variables with device information"),
+        // buffered by Update_System_Data, so the tile does not query the device itself
+        $stateAR['messagesCaption'] = $this->Translate('Messages');
+        $messageTextsAR = null;
+        if ($this->ReadPropertyBoolean('show_devicesysteminformation') === true) {
+            $messageTextsAR = json_decode($this->GetBuffer('TileMessages'), true);
+        }
+        $stateAR['messageTexts'] = is_array($messageTextsAR) ? $messageTextsAR : array();
+        $stateAR['errorResetCaption'] = $this->Translate('Error messages - Reset');
+        $stateAR['filterResetCaption'] = $this->Translate('Filter - Reset');
+        $stateAR['confirmCaption'] = $this->Translate('Tap again to confirm');
+
         return $stateAR;
+    }
+
+
+    /**
+     * Tile_Messages_Buffer (keeps the texts of pending error, warning and info messages for the tile)
+     *
+     * @param array $messagesAR messages as determined by Update_System_Data
+     * @return void
+     */
+    private function Tile_Messages_Buffer(array $messagesAR): void
+    {
+        $textsAR = array();
+        foreach (array('Error' => 'error', 'Warning' => 'warning', 'Info' => 'info') as $key => $level) {
+            if ((array_key_exists($key, $messagesAR) === false) || (is_array($messagesAR[$key]) === false)) {
+                continue;
+            }
+            foreach ($messagesAR[$key] as $text) {
+                if (is_string($text) && (trim($text) !== '')) {
+                    $textsAR[] = array('text' => $text, 'level' => $level);
+                }
+            }
+        }
+
+        $json = json_encode($textsAR);
+        if ($json !== false) {
+            $this->SetBuffer('TileMessages', $json);
+        }
     }
 
 
