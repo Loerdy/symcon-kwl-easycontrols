@@ -342,8 +342,8 @@
             }
         }
 
-        /* High, narrow tiles: the short programs, and with more height the fan speeds and components below the
-           temperatures (the week program stays in the large tile) */
+        /* High, narrow tiles: the short programs, and with more height the fan speeds and then the components below
+           the temperatures (the week program stays in the large tile) */
         @container tile (max-width: 639px) and (min-height: 440px) {
             .helios-programs {
                 display: flex;
@@ -354,7 +354,7 @@
             }
         }
 
-        @container tile (max-width: 639px) and (min-height: 640px) {
+        @container tile (max-width: 639px) and (min-height: 560px) {
             .helios-side {
                 display: flex;
                 order: 1;
@@ -364,8 +364,18 @@
                 display: none !important;
             }
 
+            .helios-side #heliosComponents {
+                display: none;
+            }
+
             .helios-footer {
                 order: 2;
+            }
+        }
+
+        @container tile (max-width: 639px) and (min-height: 640px) {
+            .helios-side #heliosComponents {
+                display: flex;
             }
         }
 
