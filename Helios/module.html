@@ -428,7 +428,8 @@
            on the right the messages (below the icons of the tile visualization) */
         @container tile (min-width: 1500px) and (min-height: 560px) {
             .helios-tile {
-                grid-template-columns: auto minmax(0, 1.6fr) minmax(0, 1fr);
+                /* The middle column is only as wide as its controls, the right column with messages and history gets the rest */
+                grid-template-columns: auto minmax(0, max-content) minmax(360px, 1fr);
                 grid-template-rows: auto auto auto 1fr auto;
                 grid-template-areas:
                     "image name     service"

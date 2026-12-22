@@ -6,6 +6,10 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 
 ## [Unreleased]
 
+### Geändert
+
+- Eigene Kachel: Im Vollbild ist die mittlere Spalte nur so breit wie ihre Bedienelemente; Meldungen und Temperaturverlauf rücken nach links und werden breiter.
+
 ## [2.1.0-beta.2] - 2026-12-22
 
 ### Hinzugefügt
