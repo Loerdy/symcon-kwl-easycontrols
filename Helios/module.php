@@ -1314,6 +1314,8 @@ class HELIOS extends IPSModule
 		{ "type": "CheckBox", "name": "show_devicesysteminformation", "caption": "Show variables with device information" },
 		{ "type": "CheckBox", "name": "show_devicesystemsettings", "caption": "Show variables with device settings" },
 		{ "type": "CheckBox", "name": "show_deviceimage", "caption": "Show image of device" },
+		{ "type": "Label", "label": "___________________________________________________________________________________________" },
+		{ "type": "Label", "label": "Settings for the own tile in the tile visualization:" },
 		{ "type": "CheckBox", "name": "tile_custom", "caption": "Show own tile in the tile visualization" },
 		{ "type": "CheckBox", "name": "tile_show_name", "caption": "Show the instance name in the own tile" },
 		{ "type": "ValidationTextBox", "name": "tile_name", "caption": "Name in the own tile (empty = instance name)" },
