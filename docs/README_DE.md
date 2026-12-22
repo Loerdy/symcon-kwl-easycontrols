@@ -1,7 +1,7 @@
 ### IP-Symcon Modul // Helios  (Copyright 2019 Christoph Bach - [www.bayaro.net](https://www.bayaro.net))
 ---
 [![Version](https://img.shields.io/badge/IP--Symcon_Version->=%209.1-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
-[![Version](https://img.shields.io/badge/Modul_Version-2.0.0-green.svg)]()
+[![Version](https://img.shields.io/badge/Modul_Version-2.1.0-green.svg)]()
 [![Version](https://img.shields.io/badge/Code-PHP-green.svg)]()
 [![License: GPL v3](https://img.shields.io/badge/Lizenz-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)<br><br>
 
@@ -96,7 +96,12 @@ Zum Auslesen/Steuern der Lüftungsanlage über dieses Modul ist keine Internetve
 - Das Modul kommuniziert mit der easyControls-Steuerung unverschlüsselt per HTTP. Auch das Geräte-Passwort wird bei jeder Anmeldung im Klartext übertragen und kann von Geräten im selben Netzwerk mitgelesen werden.
 - Es wird empfohlen, die Lüftungsanlage in ein eigenes Netzsegment (z. B. VLAN) zu legen, auf das nur IP-Symcon und die tatsächlich benötigten Geräte zugreifen können.
 - Für die Lüftungsanlage sollte ein eigenes Passwort verwendet werden, das nicht auch für andere Zugänge genutzt wird.
-- Die Debug-Ausgabe der Modul-Instanz kann Gerätekennungen und Netzwerkdaten der Anlage enthalten (z. B. Sicherheitsnummer, MAC-Adresse, Seriennummer, Produktionscode, IP-Adresse, Subnetzmaske, Gateway und DNS). Debug-Mitschnitte vor der Weitergabe (z. B. im Forum oder in einem Ticket) um diese Daten bereinigen.
+- Die Debug-Ausgabe der Modul-Instanz kann Gerätekennungen und Netzwerkdaten der Anlage enthalten (z. B. Sicherheitsnummer, MAC-Adresse, Seriennummer, Produktionscode, IP-Adresse, Subnetzmaske, Gateway und DNS). Debug-Mitschnitte vor der Weitergabe (z. B. im Forum oder in einem Ticket) um diese Daten bereinigen.<br><br>
+
+##### 5.5 Eigene Kachel in der Kachel-Visualisierung:<br>
+- Mit der Option „Eigene Kachel in der Kachel-Visualisierung anzeigen“ stellt die Instanz eine eigene Kachel bereit. Welche Darstellung genutzt wird, wird in den Einstellungen der Kachel ausgewählt. Ohne die Option bleibt die bisherige Darstellung unverändert (Standard).
+- Mit „Namen der Instanz in der eigenen Kachel anzeigen“ erscheint zusätzlich ein Name in der Kachel (Standard aus, da die Kachel-Visualisierung bereits einen Titel anzeigt, der sich in den Kacheleinstellungen ausblenden lässt). Der Name kann im Feld „Name in der eigenen Kachel“ angegeben werden; ist das Feld leer, wird der Name der Instanz verwendet.
+- Die Kachel zeigt den Status der Instanz, die aktuelle Lüfterstufe, die Betriebsart, die Temperaturen von Außen-, Zu-, Ab- und Fortluft, die Rückwärmezahl, die Filter-Restlaufzeit und anstehende Meldungen (Fehler, Warnungen, Infos). Werte, die es bei der Anlage nicht gibt, werden ausgeblendet. Lüfterstufe und Betriebsart (Auto/Manuell) lassen sich direkt in der Kachel schalten; wie bei der Variable „Lüfterstufe“ schaltet die Wahl einer Lüfterstufe die Anlage auf „Manuell“. Kleine Kacheln zeigen nur diese Bedienelemente und den Status. Hohe, schmale Kacheln zeigen zusätzlich die Kurzprogramme (ab etwa 440 Pixeln Höhe) sowie Lüfterdrehzahlen (ab etwa 560 Pixeln Höhe) und Komponenten (ab etwa 640 Pixeln Höhe). Große Kacheln (ab etwa 640 × 460 Pixeln) und das Vollbild zeigen zusätzlich – in großen Kacheln zweispaltig, ab etwa 1500 × 560 Pixeln dreispaltig – oben links das Bild der Anlage (wenn „Bild des Geräts anzeigen“ aktiv ist), Knöpfe für die Kurzprogramme Party, Ruhe und Urlaub mit deren Restlaufzeit, eine Auswahl des Wochenprogramms der Anlage (Namen wie im Formular, „Aus“; die Wahl eines Wochenprogramms 0–4 schaltet einen aktiven Wochenplan in IP-Symcon ab, siehe 5.3), Felder für die Voreinstellungen von Party- und Ruhebetrieb (Dauer 5–180 Minuten, Lüfterstufe) und Urlaubsbetrieb (Programm, Lüfterstufe, Datum Beginn und Ende, bei „Intervall“ Intervallzeit 1–24 Stunden und Einschaltzeit 5–300 Minuten), links unter dem Bild die Lüfterdrehzahlen, die vier Lufttemperaturen als Liste und den Zustand von Bypass, Vor- und Nachheizung (mit aktueller Leistung, wenn konfiguriert) sowie Knöpfe zum Zurücksetzen der Fehlermeldungen und des Filters (jeweils mit Bestätigung durch erneutes Tippen) und eine Auswahl des Filter-Wechselintervalls (3–12 Monate; „Nicht eingestellt“, wenn an der Anlage kein gültiges Intervall eingestellt ist – der Filter-Reset setzt ein gültiges Intervall voraus). Ist „Variablen mit Geräteinformationen anzeigen“ aktiv, listet die Kachel dort auch die Texte der anstehenden Fehler-, Warn-, Info- und Statusmeldungen auf. Mit der Option „Temperaturen der letzten 24 Stunden in der eigenen Kachel anzeigen“ (Standard aus) zeigt die Kachel dort außerdem die vier Lufttemperaturen der letzten 24 Stunden als Stundenmittel aus dem Archiv; dafür muss in der Instanz das Logging für „Fühler (CO2, Feuchte, Temperatur, VOC)“ aktiv sein, sonst erscheint ein Hinweis. Der Verlauf wird beim Öffnen der Kachel und danach höchstens einmal pro Stunde aus dem Archiv gelesen; Überfahren oder Antippen zeigt die Werte einer Stunde. Die Rückwärmezahl heißt in der Kachel „Wärmerückgewinnung“: der Anteil der Wärme der Abluft, der an die Zuluft übertragen wird. Die Kurzprogramme starten mit den Werten der Voreinstellungs-Variablen (siehe 5.2) und werden mit „Automatisch“ oder „Manuell“ beendet. Die Werte stammen aus den Variablen der Instanz; die Kachel fragt die Anlage nicht zusätzlich ab.
 
 
 <br><br>
@@ -229,7 +234,7 @@ Auslesen der Restlaufzeit bis zum Wechsel des Filters in Tagen (Integer-Wert).<b
 ```php
     HELIOS_Filter_Reset(int $InstanceID);
 ```
-Zurücksetzen der Restlaufzeit des Filters auf den eingestellten Filter-Wechsel-Intervall (beim Wechsel des Filters).<br><br>
+Zurücksetzen der Restlaufzeit des Filters auf den eingestellten Filter-Wechsel-Intervall (beim Wechsel des Filters). Ist an der Anlage kein Intervall von 3 bis 12 Monaten eingestellt (z. B. 0), wird nichts geschrieben und `false` zurückgegeben (Fehler 0x0055).<br><br>
 
 ```php
     HELIOS_HeatRecoveryEfficiency_Calculate(int $InstanceID);

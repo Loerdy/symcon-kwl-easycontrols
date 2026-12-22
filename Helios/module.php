@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * @package       Helios
- * @version       2.0.0
+ * @version       2.1.0
  * @file          module.php (This file is part of IP-Symcon module "Helios")
  * @author        Christoph Bach <info@bayaro.net>
  * @link          https://www.bayaro.net
@@ -29,6 +29,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../libs/helios_helper_buffer.php';
 require_once __DIR__ . '/../libs/helios_helper_constants.php';
 require_once __DIR__ . '/../libs/helios_helper_debug.php';
+require_once __DIR__ . '/../libs/helios_helper_tile.php';
 require_once __DIR__ . '/../libs/helios_helper_variables.php';
 
 
@@ -48,7 +49,7 @@ if (!defined('CURLUSERAGENT')) {
 
 class HELIOS extends IPSModule
 {
-    use HeliosHelperBuffer, HeliosHelperDebug, HeliosHelperVariables;
+    use HeliosHelperBuffer, HeliosHelperDebug, HeliosHelperTile, HeliosHelperVariables;
 
     // Set by curl_GET/curl_POST when the device could not be reached (only valid within the current call)
     private $connectionFailed = false;
@@ -80,6 +81,10 @@ class HELIOS extends IPSModule
         $this->RegisterPropertyBoolean('show_devicesysteminformation', true);
         $this->RegisterPropertyBoolean('show_devicesystemsettings', true);
         $this->RegisterPropertyBoolean('show_deviceimage', true);
+        $this->RegisterPropertyBoolean('tile_custom', false);
+        $this->RegisterPropertyBoolean('tile_show_name', false);
+        $this->RegisterPropertyString('tile_name', '');
+        $this->RegisterPropertyBoolean('tile_chart', false);
         $this->RegisterPropertyInteger('filterremainingdayswarning', 14);
         $this->RegisterPropertyInteger('filterchangeinterval', 6);
         $this->RegisterPropertyString('html_table_width', 'auto');
@@ -192,6 +197,9 @@ class HELIOS extends IPSModule
         // A changed configuration (e.g. corrected password) may log in again immediately
         $this->SetBuffer('LoginBlockedUntil', '');
 
+        // Own tile for the tile visualization (optional)
+        $this->Tile_VisualizationType_Set();
+
         // if all checks are passed, set status "OK"
         if ($this->ConfigCheck() === true) {
 
@@ -237,6 +245,8 @@ class HELIOS extends IPSModule
         // Stop timers
         $this->Timer_Control('Update_BasicInfo', 0);
         $this->Timer_Control('Update_Data', 0);
+
+        $this->Tile_Update();
     }
 
 
@@ -1291,10 +1301,21 @@ class HELIOS extends IPSModule
     {
         $DebugActive = $this->ReadPropertyBoolean('debug');
 
+        // Version and build of the library from library.json, so the form does not have to be changed with a release
+        $FormTitle = 'Helios';
+        if (IPS_LibraryExists('{859431EC-ED2E-457A-A528-FD6E9C927D66}') === true) {
+            $LibraryAR = IPS_GetLibrary('{859431EC-ED2E-457A-A528-FD6E9C927D66}');
+            $FormTitle .= ' v' . $LibraryAR['Version'] . ' (Build ' . $LibraryAR['Build'] . ')';
+        }
+        $FormTitleJSON = json_encode($FormTitle);
+        if ($FormTitleJSON === false) {
+            $FormTitleJSON = '"Helios"';
+        }
+
         $FormData = '{
 	"elements":
 	[
-		{ "type": "Label", "label": "Helios v1.0" },
+		{ "type": "Label", "label": ' . $FormTitleJSON . ' },
 		{ "type": "Label", "label": "___________________________________________________________________________________________" },
 		{ "type": "ValidationTextBox", "name": "deviceip", "caption": "Device IP-Address" },
 		{ "type": "PasswordTextBox", "name": "devicepassword", "caption": "Device Password" },
@@ -1305,6 +1326,12 @@ class HELIOS extends IPSModule
 		{ "type": "CheckBox", "name": "show_devicesysteminformation", "caption": "Show variables with device information" },
 		{ "type": "CheckBox", "name": "show_devicesystemsettings", "caption": "Show variables with device settings" },
 		{ "type": "CheckBox", "name": "show_deviceimage", "caption": "Show image of device" },
+		{ "type": "Label", "label": "___________________________________________________________________________________________" },
+		{ "type": "Label", "label": "Settings for the own tile in the tile visualization:" },
+		{ "type": "CheckBox", "name": "tile_custom", "caption": "Show own tile in the tile visualization" },
+		{ "type": "CheckBox", "name": "tile_show_name", "caption": "Show the instance name in the own tile" },
+		{ "type": "ValidationTextBox", "name": "tile_name", "caption": "Name in the own tile (empty = instance name)" },
+		{ "type": "CheckBox", "name": "tile_chart", "caption": "Show the temperatures of the last 24 hours in the own tile (requires logging of the sensors)" },
 		{ "type": "Label", "label": "___________________________________________________________________________________________" },
 		{ "type": "Label", "label": "X days before a due filter change, set the state variable to -warning-:" },
 		{ "type": "NumberSpinner", "name": "filterremainingdayswarning", "caption": "Filter-Warning" },
@@ -1413,6 +1440,7 @@ class HELIOS extends IPSModule
         $ParentInstanceInfoAR = IPS_GetInstance($this->InstanceID);
         if ($ParentInstanceInfoAR['InstanceStatus'] !== $Status) {
             $result = $this->SetStatus($Status);
+            $this->Tile_Update();
         }
 
         return $result;
@@ -1432,6 +1460,7 @@ class HELIOS extends IPSModule
         $ParentInstanceInfoAR = IPS_GetInstance($this->InstanceID);
         if (in_array($ParentInstanceInfoAR['InstanceStatus'], $ErrorStatusAR, true) === true) {
             $result = $this->SetStatus(102);
+            $this->Tile_Update();
         }
 
         return $result;
@@ -2298,6 +2327,12 @@ class HELIOS extends IPSModule
             $this->SendDebug(__FUNCTION__, 'Ident = ' . $Ident . ' // Value = ' . serialize($value), 0);
         }
 
+        // Actions of the own tile that are not variables of the instance
+        if ($this->Tile_RequestAction((string)$Ident, $value) === true) {
+            $this->Tile_Update();
+            return;
+        }
+
         $this->SetValue_IfDifferent($Ident, $value);
 
         // The value is converted explicitly per ident: from the visualization it already has the type of the variable,
@@ -2376,6 +2411,9 @@ class HELIOS extends IPSModule
                 // no extra action - only change value of variable
                 break;
         }
+
+        // Actions from the own tile or the visualization should be visible in the tile without waiting for the next update
+        $this->Tile_Update();
     }
 
 
@@ -2519,6 +2557,7 @@ class HELIOS extends IPSModule
                 if ($stage === 0) {
                     $this->FanLevel_Get();
                     $this->FanLevel_Percent_Get();
+                    $this->Tile_Update();
                 }
                 $this->FanSpeed_ExhaustAir_Get();
                 $this->FanSpeed_SupplyAir_Get();
@@ -3676,6 +3715,10 @@ class HELIOS extends IPSModule
     {
         $filterInterval = $this->Filter_ChangeInterval_Get();
         $result = NULL;
+        if (($filterInterval !== NULL) && (($filterInterval < 3) || ($filterInterval > 12))) {
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0055 // ' . $this->Translate('The filter change interval of the device is not set - set the interval first') . ' // ' . $this->Translate('Change interval') . ' = ' . $filterInterval . ' // ' . $this->Translate('Change interval (min-max)') . ' = 3-12', 0, KL_ERROR);
+            return false;
+        }
         if ($filterInterval !== NULL) {
             $filterIntervalHours = $filterInterval * 30 * 24 * 60;
             $postData = 'v01034=1&v01033=' . $filterIntervalHours;
@@ -3959,7 +4002,7 @@ class HELIOS extends IPSModule
             return false;
         }
         if (($duration < 5) || ($duration > 180)) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0035 // ' . $this->Translate('The set duration is shorter or longer than the allowed duration - processing is aborted') . ' // ' . $this->Translate('Defined duration') . ' = ' . $fanlevel . ' // ' . $this->Translate('Duration (min-max)') . ' = ' . $FanLevelMIN . '-' . $FanLevelMAX, 0, KL_ERROR);
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0035 // ' . $this->Translate('The set duration is shorter or longer than the allowed duration - processing is aborted') . ' // ' . $this->Translate('Defined duration') . ' = ' . $duration . ' // ' . $this->Translate('Duration (min-max)') . ' = 5-180', 0, KL_ERROR);
             $this->OperatingMode_Get();
             return false;
         }
@@ -4152,8 +4195,9 @@ class HELIOS extends IPSModule
             $program = 2;
         }
 
-        // Check for invalid presets
-        if ($dateStartX < time()) {
+        // Check for invalid presets; the start date is a day (stored as 0:00), so a start today is allowed and
+        // only days before today are in the past
+        if ($dateStartX < strtotime('today')) {
             $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0031 // ' . $this->Translate('The start date is in the past - processing is canceled') . ' // ' . $this->Translate('Date start') . ' = ' . $dateStart, 0, KL_ERROR);
             $this->OperatingMode_Get();
             return false;
@@ -4261,7 +4305,7 @@ class HELIOS extends IPSModule
             return false;
         }
         if (($duration < 5) || ($duration > 180)) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0035 // ' . $this->Translate('The set duration is shorter or longer than the allowed duration - processing is aborted') . ' // ' . $this->Translate('Defined duration') . ' = ' . $fanlevel . ' // ' . $this->Translate('Duration (min-max)') . ' = ' . $FanLevelMIN . '-' . $FanLevelMAX, 0, KL_ERROR);
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0035 // ' . $this->Translate('The set duration is shorter or longer than the allowed duration - processing is aborted') . ' // ' . $this->Translate('Defined duration') . ' = ' . $duration . ' // ' . $this->Translate('Duration (min-max)') . ' = 5-180', 0, KL_ERROR);
             $this->OperatingMode_Get();
             return false;
         }
@@ -5392,6 +5436,7 @@ class HELIOS extends IPSModule
             throw $e;
         } finally {
             $this->updateDataActive = false;
+            $this->Tile_Update();
             IPS_SemaphoreLeave($semaphore);
         }
     }
@@ -5424,6 +5469,7 @@ class HELIOS extends IPSModule
             $resultAR['Messages']['Status'] = $this->System_Messages_Status_Get();
             $resultAR['Messages']['Warning'] = $this->System_Messages_Warning_Get();
             $resultAR['Messages']['WarningCount'] = $this->System_Messages_WarningCount_Get();
+            $this->Tile_Messages_Buffer($resultAR['Messages']);
             $resultAR['ProductionCode'] = $this->System_ProductionCode_Get();
             $resultAR['SecurityNumber'] = $this->System_SecurityNumber_Get();
             $resultAR['SensorControlSleepMode']['State'] = $this->System_SensorControlSleepMode_Get();

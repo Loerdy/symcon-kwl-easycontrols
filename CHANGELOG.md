@@ -6,6 +6,43 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-22
+
+Enthält außerdem alle Änderungen aus 2.1.0-beta.1 und 2.1.0-beta.2 (siehe unten).
+
+### Hinzugefügt
+
+- Eigene Kachel: Auswahl des Filter-Wechselintervalls der Anlage (3-12 Monate) neben den Reset-Knöpfen in großen Kacheln und im Vollbild. Ist an der Anlage kein gültiges Intervall eingestellt (z. B. 0), zeigt die Auswahl „Nicht eingestellt“.
+
+### Geändert
+
+- Eigene Kachel: Im Vollbild ist die mittlere Spalte nur so breit wie ihre Bedienelemente; Meldungen und Temperaturverlauf rücken nach links und werden breiter.
+- Eigene Kachel: Größere Achsenbeschriftung im Temperaturverlauf. Hohe, schmale Kacheln zeigen zusätzlich die Kurzprogramme (ab etwa 440 Pixeln Höhe) sowie Lüfterdrehzahlen (ab etwa 560 Pixeln Höhe) und Komponenten (ab etwa 640 Pixeln Höhe).
+
+### Behoben
+
+- Konfigurationsformular: Die Überschrift zeigte fest „Helios v1.0“; sie zeigt jetzt Version und Build der installierten Library (z. B. „Helios v2.1 (Build 0)“).
+- Eigene Kachel: In schmalen Kacheln verdrängten Wärmerückgewinnung und Filter den Status aus der Fußzeile.
+- Urlaubsbetrieb mit Voreinstellungen: Ein Urlaubsbeginn am heutigen Tag wurde als „in der Vergangenheit“ abgelehnt (Fehler 0x0031), weil das Datum (0:00 Uhr) mit der aktuellen Uhrzeit verglichen wurde. Abgelehnt werden jetzt nur noch Tage vor heute.
+- Filter zurücksetzen: Stand das Wechselintervall der Anlage auf 0 Monaten, schrieb der Reset eine Restlaufzeit von 0 Tagen und meldete keinen Fehler. Liegt das Intervall außerhalb von 3-12 Monaten, bricht der Reset jetzt mit Fehler 0x0055 ab, ohne an die Anlage zu schreiben, und `HELIOS_Filter_Reset` gibt `false` zurück.
+- Party- und Ruhebetrieb mit Voreinstellungen: Die Fehlermeldung 0x0035 (ungültige Dauer) nannte als Dauer die Lüfterstufe und als erlaubten Bereich die Lüfterstufen-Grenzen; sie nennt jetzt die eingestellte Dauer und den Bereich 5-180 Minuten.
+
+## [2.1.0-beta.2] - 2026-12-22
+
+### Hinzugefügt
+
+- Eigene Kachel: Auswahl des Wochenprogramms der Anlage im Vollbild und in großen Kacheln (Namen wie im Formular, „Aus“); ist der Wochenplan in IP-Symcon aktiv, weist die Kachel darauf hin, dass die Wahl eines Wochenprogramms 0–4 ihn abschaltet.
+
+### Geändert
+
+- Eigene Kachel: Der Temperaturverlauf füllt im Vollbild die rechte Spalte bis zur Fußzeile; die dreispaltige Ansicht beginnt erst ab etwa 1500 Pixeln Breite.
+
+## [2.1.0-beta.1] - 2026-12-22
+
+### Hinzugefügt
+
+- Neue Option „Eigene Kachel in der Kachel-Visualisierung anzeigen“ (Standard aus): Die Instanz stellt eine eigene Kachel bereit, auch im Vollbild. Sie zeigt Status, Lüfterstufe, Betriebsart, die vier Lufttemperaturen, Rückwärmezahl, Filter-Restlaufzeit und anstehende Meldungen; Lüfterstufe und Betriebsart (Auto/Manuell) lassen sich in der Kachel schalten. Im Vollbild zeigt die Kachel zusätzlich das Bild der Anlage, startet die Kurzprogramme Party, Ruhe und Urlaub mit den Voreinstellungen, stellt die Voreinstellungen für Party-, Ruhe- und Urlaubsbetrieb ein, zeigt Lüfterdrehzahlen, Temperaturen, optional den Temperaturverlauf der letzten 24 Stunden aus dem Archiv (Stundenmittel, Option „Temperaturen der letzten 24 Stunden in der eigenen Kachel anzeigen“, Standard aus) sowie den Zustand von Bypass, Vor- und Nachheizung, listet anstehende Meldungen auf und setzt Fehlermeldungen und Filter nach Bestätigung zurück. Zusätzlich kann ein Name in der Kachel angezeigt werden (Option „Namen der Instanz in der eigenen Kachel anzeigen“, Standard aus; Name frei wählbar, leer = Name der Instanz). Die Werte stammen aus den vorhandenen Variablen; es gibt keine zusätzlichen Abfragen an die Anlage.
+
 ## [2.0.0] - 2026-12-22
 
 ### Hinzugefügt
