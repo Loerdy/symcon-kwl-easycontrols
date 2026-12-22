@@ -358,7 +358,12 @@
             "The date format of the device could not be determined - processing is canceled": "Das Datumsformat der Anlage konnte nicht ermittelt werden - Verarbeitung wird abgebrochen",
             "Device IP or password is not valid - no access to the device": "Geräte-IP oder Passwort ist nicht gültig - kein Zugriff auf die Anlage",
             "Table width is not valid and is not used (allowed: auto or a number with px, %, em or rem)": "Tabellenbreite ist nicht gültig und wird nicht verwendet (erlaubt: auto oder eine Zahl mit px, %, em oder rem)",
-            "Redirects": "Weiterleitungen"
+            "Redirects": "Weiterleitungen",
+            "Another login is still running - processing is canceled": "Eine andere Anmeldung läuft noch - Bearbeitung wird abgebrochen",
+            "No login attempt after a rejected login until": "Kein Anmeldeversuch nach abgewiesener Anmeldung bis",
+            "The device rejected the login (wrong password?) - next login attempt at the earliest at": "Die Anlage hat die Anmeldung abgewiesen (falsches Passwort?) - nächster Anmeldeversuch frühestens um",
+            "Collecting the data was aborted because the device rejected the login": "Das Sammeln der Daten wurde abgebrochen, weil die Anlage die Anmeldung abgewiesen hat",
+            "The update was aborted because the device rejected the login": "Die Aktualisierung wurde abgebrochen, weil die Anlage die Anmeldung abgewiesen hat"
         }
     }
 }

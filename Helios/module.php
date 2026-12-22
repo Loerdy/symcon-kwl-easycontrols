@@ -38,6 +38,9 @@ if (!defined('CURLTIMEOUTCONNECTMS')) {
 if (!defined('CURLTIMEOUTMS')) {
     define('CURLTIMEOUTMS', 9000);
 }
+if (!defined('LOGINRETRYDELAYSEC')) {
+    define('LOGINRETRYDELAYSEC', 300);
+}
 if (!defined('CURLUSERAGENT')) {
     define('CURLUSERAGENT', 'IP-Symcon_' . IPS_GetKernelVersion() . '_' . IPS_GetKernelPlatform() . '_' . IPS_GetKernelRevision());
 }
@@ -49,6 +52,10 @@ class HELIOS extends IPSModule
 
     // Set by curl_GET/curl_POST when the device could not be reached (only valid within the current call)
     private $connectionFailed = false;
+
+    // Set by Login_easyControlsGUI when the device rejected the login or no login may be attempted yet
+    // (only valid within the current call)
+    private $loginRejected = false;
 
     // True while Update_Data is running in the current call (see Connection_Failed)
     private $updateDataActive = false;
@@ -181,6 +188,9 @@ class HELIOS extends IPSModule
             $this->SendDebug(__FUNCTION__, 'INFO // ' . $this->Translate('Kernel is not ready! Kernel Runlevel = ') . IPS_GetKernelRunlevel(), 0);
             return;
         }
+
+        // A changed configuration (e.g. corrected password) may log in again immediately
+        $this->SetBuffer('LoginBlockedUntil', '');
 
         // if all checks are passed, set status "OK"
         if ($this->ConfigCheck() === true) {
@@ -445,6 +455,21 @@ class HELIOS extends IPSModule
 
 
     /**
+     * Login_Rejected (marks the login as rejected for the current call; during Update_Data the run is ended here,
+     * so that the remaining queries do not each run into a rejected request)
+     *
+     * @return void
+     */
+    private function Login_Rejected()
+    {
+        $this->loginRejected = true;
+        if ($this->updateDataActive === true) {
+            throw new RuntimeException('Login rejected');
+        }
+    }
+
+
+    /**
      * Instance_IsSelected (the selection "none" of a SelectInstance field is stored as 1, not 0;
      * therefore only an existing instance counts as selected)
      *
@@ -528,7 +553,8 @@ class HELIOS extends IPSModule
             $LoginState = $this->Login_easyControlsGUI($ch);
 
             if ($LoginState === false) {
-                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0002 // ' . $this->Translate('Data could not be transferred to the device'), 0, KL_ERROR);
+                // A rejected login was already reported once by Login_easyControlsGUI
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0002 // ' . $this->Translate('Data could not be transferred to the device'), 0, ($this->loginRejected === true) ? 99 : KL_ERROR);
                 return false;
             }
 
@@ -650,7 +676,8 @@ class HELIOS extends IPSModule
             $LoginState = $this->Login_easyControlsGUI($ch);
 
             if ($LoginState === false) {
-                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0006 // ' . $this->Translate('Data could not be transferred to the device'), 0, KL_ERROR);
+                // A rejected login was already reported once by Login_easyControlsGUI
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0006 // ' . $this->Translate('Data could not be transferred to the device'), 0, ($this->loginRejected === true) ? 99 : KL_ERROR);
                 return false;
             }
 
@@ -881,6 +908,7 @@ class HELIOS extends IPSModule
 
         $DataListAll_AR = array();
         $this->connectionFailed = false;
+        $this->loginRejected = false;
         foreach ($NrAR as $Nr) {
             foreach ($FileAR as $File) {
                 $requestData = str_replace(array('§', '&'), array($Nr, $lang), $File);
@@ -896,6 +924,10 @@ class HELIOS extends IPSModule
                 } elseif ($this->connectionFailed === true) {
                     // Device not reachable - further requests would fail as well
                     $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Collecting the data was aborted because the device is not reachable'), 0);
+                    break 2;
+                } elseif ($this->loginRejected === true) {
+                    // Login rejected - further requests would be rejected as well
+                    $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Collecting the data was aborted because the device rejected the login'), 0);
                     break 2;
                 } else {
                     continue;
@@ -1452,52 +1484,84 @@ class HELIOS extends IPSModule
 
     private function Login_easyControlsGUI($ch)
     {
-        $DebugActive = $this->ReadPropertyBoolean('debug');
+        $this->loginRejected = false;
 
-        $host = $this->ReadPropertyString('deviceip');
-        $password = $this->ReadPropertyString('devicepassword');
-
-        $post_data = array();
-        $post_data['v00402'] = $password;
-        $postfields = http_build_query($post_data);
-
-        $loginReferer = 'http://' . $host . '/index.htm';
-        $targetURL = 'http://' . $host . '/info.htm';
-
-        curl_setopt($ch, CURLOPT_URL, $targetURL);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, $postfields);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, array('Content-Type: application/xml'));
-        curl_setopt($ch, CURLOPT_REFERER, $loginReferer);
-        curl_setopt($ch, CURLOPT_USERAGENT, CURLUSERAGENT);
-        curl_setopt($ch, CURLOPT_FAILONERROR, true);
-        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT_MS, CURLTIMEOUTCONNECTMS);
-        curl_setopt($ch, CURLOPT_TIMEOUT_MS, CURLTIMEOUTMS);
-        curl_setopt($ch, CURLOPT_MAXREDIRS, 10);
-
-
-        // Only status and redirect count are shown, never the response body or the POST data (password)
-        $result = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-        $loginInfo = 'HTTP = ' . $httpCode . ' // ' . $this->Translate('Redirects') . ' = ' . curl_getinfo($ch, CURLINFO_REDIRECT_COUNT);
-
-        if (!$result) {
-            if ($httpCode === 403) {
-                $this->InstanceStatus_Set_IfDifferent(205);
-            }
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Login failed with error: ') . curl_error($ch) . ' // ' . $loginInfo, 0, KL_ERROR);
+        // Checking and setting the waiting time after a rejected login must not interleave with a parallel call,
+        // otherwise both calls would send the password
+        $semaphore = 'HELIOS_' . $this->InstanceID . '_Login';
+        if (IPS_SemaphoreEnter($semaphore, CURLTIMEOUTMS + 1000) === false) {
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0050 // ' . $this->Translate('Another login is still running - processing is canceled'), 0, KL_ERROR);
+            $this->Login_Rejected();
             return false;
         }
 
-        $this->InstanceStatus_Recover([205, 206]);
+        try {
+            // After a rejected login the device gets no further login attempt until the waiting time has passed
+            $blockedUntil = (int)$this->GetBuffer('LoginBlockedUntil');
+            if (time() < $blockedUntil) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0049 // ' . $this->Translate('No login attempt after a rejected login until') . ' ' . date('H:i:s', $blockedUntil), 0);
+                $this->Login_Rejected();
+                return false;
+            }
 
-        if ($DebugActive === true) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Login successfully completed') . ' // ' . $loginInfo, 0);
+            $DebugActive = $this->ReadPropertyBoolean('debug');
+
+            $host = $this->ReadPropertyString('deviceip');
+            $password = $this->ReadPropertyString('devicepassword');
+
+            $post_data = array();
+            $post_data['v00402'] = $password;
+            $postfields = http_build_query($post_data);
+
+            $loginReferer = 'http://' . $host . '/index.htm';
+            $targetURL = 'http://' . $host . '/info.htm';
+
+            curl_setopt($ch, CURLOPT_URL, $targetURL);
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $postfields);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, array('Content-Type: application/xml'));
+            curl_setopt($ch, CURLOPT_REFERER, $loginReferer);
+            curl_setopt($ch, CURLOPT_USERAGENT, CURLUSERAGENT);
+            curl_setopt($ch, CURLOPT_FAILONERROR, true);
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT_MS, CURLTIMEOUTCONNECTMS);
+            curl_setopt($ch, CURLOPT_TIMEOUT_MS, CURLTIMEOUTMS);
+            curl_setopt($ch, CURLOPT_MAXREDIRS, 10);
+
+
+            // Only status and redirect count are shown, never the response body or the POST data (password)
+            $result = curl_exec($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+            $loginInfo = 'HTTP = ' . $httpCode . ' // ' . $this->Translate('Redirects') . ' = ' . curl_getinfo($ch, CURLINFO_REDIRECT_COUNT);
+
+            if (!$result) {
+                if ($httpCode === 403) {
+                    $blockedUntil = time() + LOGINRETRYDELAYSEC;
+                    $this->SetBuffer('LoginBlockedUntil', (string)$blockedUntil);
+
+                    // Reported in the message window only when the status changes, not on every rejected run
+                    $statusChanged = (IPS_GetInstance($this->InstanceID)['InstanceStatus'] !== 205);
+                    $this->InstanceStatus_Set_IfDifferent(205);
+                    $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0048 // ' . $this->Translate('The device rejected the login (wrong password?) - next login attempt at the earliest at') . ' ' . date('H:i:s', $blockedUntil) . ' // ' . $loginInfo, 0, ($statusChanged === true) ? KL_ERROR : 99);
+                    $this->Login_Rejected();
+                    return false;
+                }
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Login failed with error: ') . curl_error($ch) . ' // ' . $loginInfo, 0, KL_ERROR);
+                return false;
+            }
+
+            $this->SetBuffer('LoginBlockedUntil', '');
+            $this->InstanceStatus_Recover([205, 206]);
+
+            if ($DebugActive === true) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Login successfully completed') . ' // ' . $loginInfo, 0);
+            }
+
+            return $ch;
+        } finally {
+            IPS_SemaphoreLeave($semaphore);
         }
-
-        return $ch;
     }
 
 
@@ -5234,6 +5298,7 @@ class HELIOS extends IPSModule
 
         $this->updateDataActive = true;
         $this->connectionFailed = false;
+        $this->loginRejected = false;
 
         try {
             $DebugActive = $this->ReadPropertyBoolean('debug');
@@ -5310,11 +5375,15 @@ class HELIOS extends IPSModule
 
             return $resultAR;
         } catch (RuntimeException $e) {
-            if ($this->connectionFailed !== true) {
-                throw $e;
+            if ($this->connectionFailed === true) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('The update was aborted because the device is not reachable'), 0);
+                return false;
             }
-            $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('The update was aborted because the device is not reachable'), 0);
-            return false;
+            if ($this->loginRejected === true) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('The update was aborted because the device rejected the login'), 0);
+                return false;
+            }
+            throw $e;
         } finally {
             $this->updateDataActive = false;
             IPS_SemaphoreLeave($semaphore);
