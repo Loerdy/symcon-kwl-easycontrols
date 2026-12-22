@@ -8,7 +8,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 
 ### Hinzugefügt
 
-- Neue Option „Eigene Kachel in der Kachel-Visualisierung anzeigen“ (Standard aus): Die Instanz stellt eine eigene Kachel bereit, auch im Vollbild. Sie zeigt Status, Lüfterstufe, Betriebsart, die vier Lufttemperaturen, Rückwärmezahl, Filter-Restlaufzeit und anstehende Meldungen; Lüfterstufe und Betriebsart (Auto/Manuell) lassen sich in der Kachel schalten. Zusätzlich kann ein Name in der Kachel angezeigt werden (Option „Namen der Instanz in der eigenen Kachel anzeigen“, Standard aus; Name frei wählbar, leer = Name der Instanz). Die Werte stammen aus den vorhandenen Variablen; es gibt keine zusätzlichen Abfragen an die Anlage.
+- Neue Option „Eigene Kachel in der Kachel-Visualisierung anzeigen“ (Standard aus): Die Instanz stellt eine eigene Kachel bereit, auch im Vollbild. Sie zeigt Status, Lüfterstufe, Betriebsart, die vier Lufttemperaturen, Rückwärmezahl, Filter-Restlaufzeit und anstehende Meldungen; Lüfterstufe und Betriebsart (Auto/Manuell) lassen sich in der Kachel schalten. Im Vollbild zeigt die Kachel zusätzlich das Bild der Anlage und startet die Kurzprogramme Party, Ruhe und Urlaub mit den Voreinstellungen. Zusätzlich kann ein Name in der Kachel angezeigt werden (Option „Namen der Instanz in der eigenen Kachel anzeigen“, Standard aus; Name frei wählbar, leer = Name der Instanz). Die Werte stammen aus den vorhandenen Variablen; es gibt keine zusätzlichen Abfragen an die Anlage.
 
 ## [2.0.0] - 2026-12-22
 

@@ -8,6 +8,13 @@
             margin: 0;
         }
 
+        /* The layout follows the size of the tile (same detection as the player tile of the Music Assistant module) */
+        body {
+            container-name: tile;
+            container-type: size;
+            overflow: hidden;
+        }
+
         .helios-tile {
             box-sizing: border-box;
             display: flex;
@@ -79,6 +86,18 @@
         .helios-mode-special {
             align-self: center;
             font-weight: 700;
+        }
+
+        /* Only shown in the full screen view */
+        .helios-image-box, .helios-programs {
+            display: none;
+        }
+
+        .helios-image {
+            display: block;
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
         }
 
         .helios-temps {
@@ -159,15 +178,86 @@
         }
 
         /* Small tiles: controls and status only */
-        @media (max-height: 240px) {
+        @container tile (max-height: 240px) {
             .helios-temps, .helios-footer-item {
                 display: none !important;
+            }
+        }
+
+        /* Full screen view or large tile in landscape format: device image on the left, extended controls on the right */
+        @container tile (min-width: 760px) and (min-height: 460px) and (min-aspect-ratio: 5 / 4) {
+            .helios-tile {
+                --fullscreen-padding: clamp(24px, 4cqh, 48px);
+                display: grid;
+                grid-template-columns: auto minmax(0, 1fr);
+                grid-template-rows: auto auto auto 1fr auto;
+                column-gap: clamp(32px, 4cqi, 72px);
+                row-gap: clamp(16px, 3cqh, 32px);
+                padding: var(--fullscreen-padding);
+            }
+
+            .helios-tile > :not(.helios-image-box) {
+                grid-column: 2;
+            }
+
+            /* Fixed rows, so the footer stays at the bottom when the name is hidden */
+            .helios-name {
+                grid-row: 1;
+            }
+
+            .helios-controls {
+                grid-row: 2;
+            }
+
+            .helios-programs {
+                grid-row: 3;
+            }
+
+            .helios-temps {
+                grid-row: 4;
+            }
+
+            .helios-footer {
+                grid-row: 5;
+            }
+
+            .helios-image-box {
+                display: flex;
+                grid-column: 1;
+                grid-row: 1 / -1;
+                align-items: center;
+                justify-content: center;
+                width: min(40cqi, calc(100cqh - 2 * var(--fullscreen-padding)));
+                height: calc(100cqh - 2 * var(--fullscreen-padding));
+            }
+
+            .helios-programs {
+                display: flex;
+            }
+
+            .helios-controls {
+                justify-content: flex-start;
+                gap: 16px 48px;
+            }
+
+            .helios-button {
+                min-width: 48px;
+                height: 44px;
+                padding: 0 16px;
+            }
+
+            .helios-temps {
+                margin: 0;
             }
         }
     </style>
 </head>
 <body>
 <div class="helios-tile" id="heliosTile">
+    <div class="helios-image-box" id="heliosImageBox" hidden>
+        <img class="helios-image" id="heliosImage" alt="">
+    </div>
+
     <div class="helios-name" id="heliosName"></div>
 
     <div class="helios-controls">
@@ -183,6 +273,11 @@
                 <span class="helios-mode-special" id="heliosModeSpecial"></span>
             </div>
         </div>
+    </div>
+
+    <div class="helios-programs helios-control" id="heliosPrograms">
+        <div><span class="helios-caption" id="heliosProgramsCaption"></span> <span id="heliosRemainingTime"></span></div>
+        <div class="helios-buttons" id="heliosProgramButtons"></div>
     </div>
 
     <div class="helios-temps" id="heliosTemps">
@@ -281,6 +376,39 @@
         });
     }
 
+    function heliosRenderProgramButtons(state) {
+        const container = document.getElementById('heliosProgramButtons');
+        const programs = Array.isArray(state.programs) ? state.programs : [];
+        const key = JSON.stringify(programs);
+        if (container.dataset.programs !== key) {
+            container.textContent = '';
+            programs.forEach(function (program) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'helios-button';
+                button.dataset.value = String(program.value);
+                button.textContent = String(program.caption ?? '');
+                button.addEventListener('click', function () {
+                    heliosSetActive(container, button);
+                    requestAction('OperatingMode', Number(program.value));
+                });
+                container.appendChild(button);
+            });
+            container.dataset.programs = key;
+        }
+        container.querySelectorAll('.helios-button').forEach(function (button) {
+            button.classList.toggle('helios-active', Number(button.dataset.value) === state.operatingModeValue);
+        });
+    }
+
+    function heliosSetImage(image) {
+        const exists = (typeof image === 'string') && (image !== '');
+        if (exists) {
+            document.getElementById('heliosImage').src = image;
+        }
+        heliosShow('heliosImageBox', exists);
+    }
+
     function heliosRender(state) {
         if ((typeof state !== 'object') || (state === null)) {
             return;
@@ -305,6 +433,12 @@
         heliosText('heliosModeSpecial', special ? state.operatingMode : '');
         heliosShow('heliosModeSpecial', special);
         heliosShow('heliosMode', heliosExists(state.operatingModeValue));
+
+        heliosText('heliosProgramsCaption', state.programsCaption);
+        heliosRenderProgramButtons(state);
+        // The remaining time is only meaningful while a short program is running
+        heliosText('heliosRemainingTime', special ? state.remainingTime : '');
+        heliosShow('heliosPrograms', heliosExists(state.operatingModeValue));
 
         const temperatures = state.temperatures ?? {};
         let anyTemperature = false;
@@ -348,6 +482,7 @@
         requestAction('OperatingMode', 1);
     });
 
+    heliosSetImage(__HELIOS_IMAGE__);
     heliosRender(__HELIOS_INITIAL_STATE__);
 </script>
 </body>

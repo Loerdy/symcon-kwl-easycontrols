@@ -51,7 +51,13 @@ trait HeliosHelperTile
             $initialState = '{}';
         }
 
-        return str_replace('__HELIOS_INITIAL_STATE__', $initialState, $template);
+        // The device image is only sent when the tile is opened, not with every update
+        $image = json_encode($this->Tile_Image_Get(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        if ($image === false) {
+            $image = 'null';
+        }
+
+        return str_replace(array('__HELIOS_INITIAL_STATE__', '__HELIOS_IMAGE__'), array($initialState, $image), $template);
     }
 
 
@@ -129,6 +135,15 @@ trait HeliosHelperTile
         $stateAR['fanLevelPercent'] = $this->Tile_VariableFormatted_Get('FanLevelPercent');
         $stateAR['fanLevels'] = $this->Tile_FanLevels_Get();
 
+        // Short programs are started with the presets, like the variable "Operating mode" (values 2-4)
+        $stateAR['programsCaption'] = $this->Translate('Short programs');
+        $stateAR['programs'] = array(
+            array('value' => 2, 'caption' => $this->Translate('Party mode')),
+            array('value' => 3, 'caption' => $this->Translate('Whisper mode')),
+            array('value' => 4, 'caption' => $this->Translate('Vacation mode'))
+        );
+        $stateAR['remainingTime'] = $this->Tile_VariableFormatted_Get('OperatingModeRemainingTime');
+
         $stateAR['temperatures'] = array(
             'outdoor' => array('caption' => $this->Translate('Outdoor air'), 'value' => $this->Tile_VariableFormatted_Get('TemperatureOutdoorAir')),
             'supply'  => array('caption' => $this->Translate('Supply air'), 'value' => $this->Tile_VariableFormatted_Get('TemperatureSupplyAir')),
@@ -160,6 +175,31 @@ trait HeliosHelperTile
         $stateAR['messages'] = $messagesAR;
 
         return $stateAR;
+    }
+
+
+    /**
+     * Tile_Image_Get (returns the device image as data URL, null if it is not shown or not available)
+     *
+     * @return string|null
+     */
+    private function Tile_Image_Get(): ?string
+    {
+        if ($this->ReadPropertyBoolean('show_deviceimage') === false) {
+            return null;
+        }
+
+        $mediaID = @$this->GetIDForIdent('Device_Image');
+        if ((is_int($mediaID) === false) || ($mediaID <= 0) || (IPS_MediaExists($mediaID) === false)) {
+            return null;
+        }
+
+        $content = IPS_GetMediaContent($mediaID);
+        if ((is_string($content) === false) || ($content === '')) {
+            return null;
+        }
+
+        return 'data:image/png;base64,' . $content;
     }
 
 
