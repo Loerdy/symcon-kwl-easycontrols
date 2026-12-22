@@ -2312,6 +2312,12 @@ class HELIOS extends IPSModule
             $this->SendDebug(__FUNCTION__, 'Ident = ' . $Ident . ' // Value = ' . serialize($value), 0);
         }
 
+        // Actions of the own tile that are not variables of the instance
+        if ($this->Tile_RequestAction((string)$Ident, $value) === true) {
+            $this->Tile_Update();
+            return;
+        }
+
         $this->SetValue_IfDifferent($Ident, $value);
 
         // The value is converted explicitly per ident: from the visualization it already has the type of the variable,

@@ -167,6 +167,48 @@ trait HeliosHelperTile
         }
         $stateAR['presets'] = $presetsAR;
 
+        // Presets of vacation mode; the dates are exchanged as Y-m-d (see Tile_RequestAction), the limits are the same
+        // as checked by OperatingMode_Vacation_SetWithPresets
+        $stateAR['vacation'] = null;
+        $vacationIdentsAR = array('Program', 'FanLevel', 'DateStart', 'DateEnd', 'IntervalTime', 'ActivationPeriod');
+        $vacationComplete = true;
+        foreach ($vacationIdentsAR as $vacationIdent) {
+            if ($this->Tile_VariableID_Get('OperatingModePresetVacation' . $vacationIdent) === 0) {
+                $vacationComplete = false;
+            }
+        }
+        if ($vacationComplete === true) {
+            $stateAR['vacation'] = array(
+                'caption'                => $this->Translate('Vacation mode'),
+                'programCaption'         => $this->Translate('Program'),
+                'programs'               => array(
+                    array('value' => 0, 'caption' => $this->Translate('Interval')),
+                    array('value' => 1, 'caption' => $this->Translate('Constant'))
+                ),
+                'program'                => $this->Tile_VariableInteger_Get('OperatingModePresetVacationProgram'),
+                'fanLevel'               => $this->Tile_VariableInteger_Get('OperatingModePresetVacationFanLevel'),
+                'dateStartCaption'       => $this->Translate('Date begin'),
+                'dateStart'              => date('Y-m-d', (int)$this->Tile_VariableInteger_Get('OperatingModePresetVacationDateStart')),
+                'dateEndCaption'         => $this->Translate('Date end'),
+                'dateEnd'                => date('Y-m-d', (int)$this->Tile_VariableInteger_Get('OperatingModePresetVacationDateEnd')),
+                'intervalTimeCaption'    => $this->Translate('Interval time'),
+                'intervalTime'           => $this->Tile_VariableInteger_Get('OperatingModePresetVacationIntervalTime'),
+                'hoursCaption'           => $this->Translate('hours'),
+                'activationPeriodCaption' => $this->Translate('On time'),
+                'activationPeriod'       => $this->Tile_VariableInteger_Get('OperatingModePresetVacationActivationPeriod')
+            );
+        }
+
+        $stateAR['fanSpeedsCaption'] = $this->Translate('Fan speeds');
+        $fanSpeedsAR = array();
+        foreach (array('FanSpeedSupplyAir' => 'Supply air fan', 'FanSpeedExtractAir' => 'Extract fan') as $fanIdent => $fanCaption) {
+            $fanSpeed = $this->Tile_VariableFormatted_Get($fanIdent);
+            if ($fanSpeed !== null) {
+                $fanSpeedsAR[] = array('caption' => $this->Translate($fanCaption), 'value' => $fanSpeed);
+            }
+        }
+        $stateAR['fanSpeeds'] = $fanSpeedsAR;
+
         $stateAR['temperatures'] = array(
             'outdoor' => array('caption' => $this->Translate('Outdoor air'), 'value' => $this->Tile_VariableFormatted_Get('TemperatureOutdoorAir')),
             'supply'  => array('caption' => $this->Translate('Supply air'), 'value' => $this->Tile_VariableFormatted_Get('TemperatureSupplyAir')),
@@ -174,7 +216,8 @@ trait HeliosHelperTile
             'exhaust' => array('caption' => $this->Translate('Exhaust air'), 'value' => $this->Tile_VariableFormatted_Get('TemperatureExhaustAir'))
         );
 
-        $stateAR['heatRecoveryCaption'] = $this->Translate('Heat recovery efficiency');
+        $stateAR['heatRecoveryCaption'] = $this->Translate('Heat recovery');
+        $stateAR['heatRecoveryHint'] = $this->Translate('Share of the heat of the extract air that is transferred to the supply air');
         // The profile HELIOS.HeatRecoveryEfficiency has no suffix, the unit is only part of the variable name
         $heatRecovery = $this->Tile_VariableFormatted_Get('HeatRecoveryEfficiency');
         if (($heatRecovery !== null) && (strpos($heatRecovery, '%') === false)) {
@@ -201,15 +244,47 @@ trait HeliosHelperTile
         // buffered by Update_System_Data, so the tile does not query the device itself
         $stateAR['messagesCaption'] = $this->Translate('Messages');
         $messageTextsAR = null;
-        if ($this->ReadPropertyBoolean('show_devicesysteminformation') === true) {
+        $stateAR['messageTextsAvailable'] = $this->ReadPropertyBoolean('show_devicesysteminformation');
+        if ($stateAR['messageTextsAvailable'] === true) {
             $messageTextsAR = json_decode($this->GetBuffer('TileMessages'), true);
         }
         $stateAR['messageTexts'] = is_array($messageTextsAR) ? $messageTextsAR : array();
+        $stateAR['noMessagesText'] = $this->Translate('No messages');
+        $stateAR['messagesHint'] = $this->Translate('The texts of the messages are only available with the option "Show variables with device information".');
         $stateAR['errorResetCaption'] = $this->Translate('Error messages - Reset');
         $stateAR['filterResetCaption'] = $this->Translate('Filter - Reset');
         $stateAR['confirmCaption'] = $this->Translate('Tap again to confirm');
 
         return $stateAR;
+    }
+
+
+    /**
+     * Tile_RequestAction (handles actions of the own tile that are not variables of the instance)
+     *
+     * @param string $Ident
+     * @param mixed $Value
+     * @return bool true if the action belongs to the tile and has been handled
+     */
+    private function Tile_RequestAction(string $Ident, $Value): bool
+    {
+        $dateIdentsAR = array(
+            'TileVacationDateStart' => 'OperatingModePresetVacationDateStart',
+            'TileVacationDateEnd'   => 'OperatingModePresetVacationDateEnd'
+        );
+        if (array_key_exists($Ident, $dateIdentsAR) === false) {
+            return false;
+        }
+
+        // The date comes as Y-m-d from the date field of the tile and is stored as time stamp (0:00) like ~UnixTimestampDate
+        $date = is_string($Value) ? DateTime::createFromFormat('!Y-m-d', $Value) : false;
+        if (($date === false) || ($date->format('Y-m-d') !== $Value)) {
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0053 // ' . $this->Translate('Invalid date from the tile') . ' // Ident = ' . $Ident, 0);
+            return true;
+        }
+
+        $this->SetValue_IfDifferent($dateIdentsAR[$Ident], $date->getTimestamp());
+        return true;
     }
 
 
@@ -222,7 +297,7 @@ trait HeliosHelperTile
     private function Tile_Messages_Buffer(array $messagesAR): void
     {
         $textsAR = array();
-        foreach (array('Error' => 'error', 'Warning' => 'warning', 'Info' => 'info') as $key => $level) {
+        foreach (array('Error' => 'error', 'Warning' => 'warning', 'Info' => 'info', 'Status' => 'status') as $key => $level) {
             if ((array_key_exists($key, $messagesAR) === false) || (is_array($messagesAR[$key]) === false)) {
                 continue;
             }
