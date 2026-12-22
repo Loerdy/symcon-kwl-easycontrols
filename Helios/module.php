@@ -694,7 +694,7 @@ class HELIOS extends IPSModule
             curl_setopt($ch, CURLOPT_CONNECTTIMEOUT_MS, CURLTIMEOUTCONNECTMS);
             curl_setopt($ch, CURLOPT_TIMEOUT_MS, CURLTIMEOUTMS);
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
 
             if (!$curlData = curl_exec($ch)) {
                 $curlErrNo = curl_errno($ch);
@@ -1523,19 +1523,19 @@ class HELIOS extends IPSModule
             curl_setopt($ch, CURLOPT_REFERER, $loginReferer);
             curl_setopt($ch, CURLOPT_USERAGENT, CURLUSERAGENT);
             curl_setopt($ch, CURLOPT_FAILONERROR, true);
-            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+            // No redirects: the device answers a correct login directly with HTTP 200, and a redirect must not carry the password to another target
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
             curl_setopt($ch, CURLOPT_CONNECTTIMEOUT_MS, CURLTIMEOUTCONNECTMS);
             curl_setopt($ch, CURLOPT_TIMEOUT_MS, CURLTIMEOUTMS);
-            curl_setopt($ch, CURLOPT_MAXREDIRS, 10);
 
 
-            // Only status and redirect count are shown, never the response body or the POST data (password)
+            // Only the HTTP status is shown, never the response body or the POST data (password)
             $result = curl_exec($ch);
             $httpCode = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-            $loginInfo = 'HTTP = ' . $httpCode . ' // ' . $this->Translate('Redirects') . ' = ' . curl_getinfo($ch, CURLINFO_REDIRECT_COUNT);
+            $loginInfo = 'HTTP = ' . $httpCode;
 
-            if (!$result) {
+            if ((!$result) || ($httpCode !== 200)) {
                 if ($httpCode === 403) {
                     $blockedUntil = time() + LOGINRETRYDELAYSEC;
                     $this->SetBuffer('LoginBlockedUntil', (string)$blockedUntil);
