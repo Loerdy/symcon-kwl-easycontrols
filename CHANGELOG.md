@@ -6,6 +6,8 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-22
+
 ### Hinzugefügt
 
 - Neue Option „Geräte-Adresse nicht in den Benachrichtigungstext aufnehmen“: Die IP-Adresse der Anlage wird dann in Push-, E-Mail-Benachrichtigungen und im Text an das eigene Skript (`helios_text`) weggelassen. Standard ist wie bisher mit Adresse; der Skript-Parameter `helios_host` bleibt unverändert.
@@ -15,6 +17,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 
 ### Geändert
 
+- **Inkompatible Änderung:** Mindestversion ist jetzt IP-Symcon 9.1 (bisher 4.3). Ältere IP-Symcon-Versionen werden nicht mehr unterstützt. Bestehende Instanzen behalten beim Update ihre Konfiguration, Variablen und archivierten Werte.
 - Variablenprofile (`HELIOS.*`) werden nicht mehr bei jedem Übernehmen der Einstellungen gelöscht und neu angelegt, sondern nur angelegt, wenn sie fehlen. Eigene Änderungen im Profileditor (z. B. Farben, Icons) bleiben erhalten. `HELIOS.FanLevel` (Lüfterstufen der Anlage) und `HELIOS.WeekProgram` (Programmnamen aus der Instanzkonfiguration) werden gezielt aktualisiert; dabei bleiben Icon und Farbe der einzelnen Einträge erhalten.
 - Beim Löschen der letzten Helios-Instanz werden die Variablenprofile nicht mehr gelöscht, da eigene Variablen oder Skripte sie weiter verwenden können.
 - Eigene Icons und ausgeblendete Variablen bleiben erhalten: Das Modul setzt Icon und Sichtbarkeit nur noch beim Anlegen einer Variable und nicht mehr bei jedem Übernehmen der Einstellungen oder Neustart von IP-Symcon.

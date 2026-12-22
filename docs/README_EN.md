@@ -1,7 +1,7 @@
 ### IP-Symcon Module // Helios  (Copyright 2019 Christoph Bach - [www.bayaro.net](https://www.bayaro.net))
 ---
-[![Version](https://img.shields.io/badge/IP--Symcon_Version->=%204.3-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
-[![Version](https://img.shields.io/badge/Module_Version-1.0-green.svg)]()
+[![Version](https://img.shields.io/badge/IP--Symcon_Version->=%209.1-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
+[![Version](https://img.shields.io/badge/Module_Version-2.0.0-green.svg)]()
 [![Version](https://img.shields.io/badge/Code-PHP-green.svg)]()
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)<br><br>
 
@@ -59,17 +59,17 @@ No Internet connection to the Helios Cloud Portal (www.easycontrols.net) is requ
 
 <br><br>
 ## 3. System requirements
-- IP-Symcon Version 4.3 or higher
+- IP-Symcon Version 9.1 or higher
 - Helios KWL ventilation system with easyControls control
 
 
 <br><br>
 ## 4. Installation
-**IPS Version from 5.1 - Installation via the Module Store**
+**Installation via the Module Store**
 - The module can easily be installed via the module store of IP-Symcon - just search the store for "Helios".<br>
 
-**IPS version less than 5.1 - Installation via Module Control**
-- For IP-Symcon versions smaller than 5.1 the Module Store is not available - here the following URL has to be added manually via the core instance "Module Control":<br>
+**Alternative: Installation via Module Control**
+- Without the Module Store, the following URL can be added via the core instance "Module Control":<br>
 `https://github.com/helios-ventilatoren/symcon-kwl-easycontrols.git`
 
 ...then a new instance "Helios KWL" can be added to the object tree of IP-Symcon. Then only the IP of the ventilation system and the easyControls password have to be entered. All other settings are optional to adapt the module and the variables to your needs.

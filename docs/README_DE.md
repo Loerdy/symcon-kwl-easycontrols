@@ -1,7 +1,7 @@
 ### IP-Symcon Modul // Helios  (Copyright 2019 Christoph Bach - [www.bayaro.net](https://www.bayaro.net))
 ---
-[![Version](https://img.shields.io/badge/IP--Symcon_Version->=%204.3-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
-[![Version](https://img.shields.io/badge/Modul_Version-1.0-green.svg)]()
+[![Version](https://img.shields.io/badge/IP--Symcon_Version->=%209.1-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
+[![Version](https://img.shields.io/badge/Modul_Version-2.0.0-green.svg)]()
 [![Version](https://img.shields.io/badge/Code-PHP-green.svg)]()
 [![License: GPL v3](https://img.shields.io/badge/Lizenz-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)<br><br>
 
@@ -59,17 +59,17 @@ Zum Auslesen/Steuern der Lüftungsanlage über dieses Modul ist keine Internetve
 
 <br><br>
 ## 3. Systemanforderungen
-- IP-Symcon ab Version 4.3
+- IP-Symcon ab Version 9.1
 - Helios KWL Lüftungsanlage mit easyControls Steuerung
 
 
 <br><br>
 ## 4. Installation
-**IPS Version ab 5.1 - Installation über den Module-Store**
+**Installation über den Module-Store**
 - Das Modul kann ganz einfach über den Module-Store von IP-Symcon installiert  werden - einfach im Store nach "Helios" suchen.<br>
 
-**IPS Version kleiner 5.1 - Installation über Module-Control**
-- Bei IP-Symcon Versionen kleiner 5.1 steht der Module-Store noch nicht zur Verfügung - hier muss manuell über die Kern Instanz "Module Control" die folgende URL hinzugefügt werden:<br>
+**Alternativ: Installation über Module-Control**
+- Ohne Module-Store kann über die Kern Instanz "Module Control" die folgende URL hinzugefügt werden:<br>
 `https://github.com/helios-ventilatoren/symcon-kwl-easycontrols.git`
 
 ...danach kann im Objektbaum von IP-Symcon eine neue Instanz "Helios KWL" hinzugefügt werden. Dann muss nur noch die IP der Lüftungsanlage sowie das easyControls Passwort eintragen werden. Alle weiteren Einstellungen sind optional, um das Modul und die Variablen auf eure Bedürfnisse/Wünsche anzupassen.
