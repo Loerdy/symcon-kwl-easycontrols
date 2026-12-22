@@ -509,7 +509,10 @@ class HELIOS extends IPSModule
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT_MS, CURLTIMEOUTCONNECTMS);
         curl_setopt($ch, CURLOPT_TIMEOUT_MS, CURLTIMEOUTMS);
 
-        if (!$curlData = curl_exec($ch)) {
+        // A login is only needed if the device rejects the request with HTTP status 403 (the body may be empty)
+        $curlData = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        if (($curlData === false) || ((!$curlData) && ($httpCode !== 403))) {
             $curlErrNo = curl_errno($ch);
             $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0001 // ' . $this->Translate('Data could not be transferred to the device'), 0, KL_ERROR);
             if ($curlErrNo !== 0) {
@@ -518,7 +521,7 @@ class HELIOS extends IPSModule
             return false;
         }
 
-        if (strpos($curlData, '403') !== false) {
+        if ($httpCode === 403) {
             if ($DebugActive === true) {
                 $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Not logged in - Login will be executed'), 0);
             }
@@ -628,7 +631,10 @@ class HELIOS extends IPSModule
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
 
-        if (!$curlData = curl_exec($ch)) {
+        // A login is only needed if the device rejects the request with HTTP status 403 (the body may be empty)
+        $curlData = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        if (($curlData === false) || ((!$curlData) && ($httpCode !== 403))) {
             $curlErrNo = curl_errno($ch);
             $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0005 // ' . $this->Translate('Data could not be transferred to the device'), 0, KL_ERROR);
             if ($curlErrNo !== 0) {
@@ -637,7 +643,7 @@ class HELIOS extends IPSModule
             return false;
         }
 
-        if (strpos($curlData, '403') !== false) {
+        if ($httpCode === 403) {
             if ($DebugActive === true) {
                 $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Not logged in - Login will be executed'), 0);
             }
@@ -1472,18 +1478,23 @@ class HELIOS extends IPSModule
         curl_setopt($ch, CURLOPT_MAXREDIRS, 10);
 
 
-        if (!$result = curl_exec($ch)) {
-            if (strpos(curl_error($ch), '403') !== false) {
+        // Only status and redirect count are shown, never the response body or the POST data (password)
+        $result = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $loginInfo = 'HTTP = ' . $httpCode . ' // ' . $this->Translate('Redirects') . ' = ' . curl_getinfo($ch, CURLINFO_REDIRECT_COUNT);
+
+        if (!$result) {
+            if ($httpCode === 403) {
                 $this->InstanceStatus_Set_IfDifferent(205);
             }
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Login failed with error: ') . curl_error($ch), 0, KL_ERROR);
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Login failed with error: ') . curl_error($ch) . ' // ' . $loginInfo, 0, KL_ERROR);
             return false;
         }
 
         $this->InstanceStatus_Recover([205, 206]);
 
         if ($DebugActive === true) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Login successfully completed'), 0);
+            $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Login successfully completed') . ' // ' . $loginInfo, 0);
         }
 
         return $ch;
