@@ -1,0 +1,168 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * @package       Helios
+ * @version       2.0.0
+ * @file          helios_helper_tile.php (This file is part of IP-Symcon module "Helios")
+ * @author        Christoph Bach <info@bayaro.net>
+ * @link          https://www.bayaro.net
+ * @copyright     2019 Christoph Bach
+ * @license       https://www.gnu.org/licenses/gpl-3.0.txt GNU General Public License v3.0 only
+ *
+ * This file is part of IP-Symcon module "Helios".
+ *
+ * This module is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published
+ * by the Free Software Foundation, version 3.
+ *
+ * This module is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this module. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+// Own tile for the tile visualization (HTML-SDK). The tile only shows values of existing variables
+// and never queries the device itself
+trait HeliosHelperTile
+{
+    /**
+     * GetVisualizationTile (internal SDK function, returns the HTML of the own tile)
+     *
+     * @return string
+     */
+    public function GetVisualizationTile(): string
+    {
+        $template = @file_get_contents(__DIR__ . '/../Helios/module.html');
+        if (is_string($template) === false) {
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0051 // ' . $this->Translate('The HTML template of the tile could not be loaded'), 0);
+            return '';
+        }
+
+        // A newly opened tile receives the complete state here, the next update must not be skipped
+        $this->SetBuffer('TileStateHash', '');
+
+        $initialState = json_encode($this->Tile_State_Build(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        if ($initialState === false) {
+            $initialState = '{}';
+        }
+
+        return str_replace('__HELIOS_INITIAL_STATE__', $initialState, $template);
+    }
+
+
+    /**
+     * Tile_VisualizationType_Set (enables the own tile with full screen view or disables it, depending on the configuration)
+     *
+     * @return void
+     */
+    private function Tile_VisualizationType_Set(): void
+    {
+        if ($this->ReadPropertyBoolean('tile_custom') === true) {
+            $this->SetVisualizationType(2);
+        } else {
+            $this->SetVisualizationType(0);
+        }
+    }
+
+
+    /**
+     * Tile_Update (sends the current state to open tiles, but only if it has changed)
+     *
+     * @return void
+     */
+    private function Tile_Update(): void
+    {
+        if ($this->ReadPropertyBoolean('tile_custom') === false) {
+            return;
+        }
+
+        $state = json_encode($this->Tile_State_Build());
+        if ($state === false) {
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0052 // ' . $this->Translate('The state of the tile could not be created'), 0);
+            return;
+        }
+
+        $stateHash = hash('sha256', $state);
+        if ($this->GetBuffer('TileStateHash') === $stateHash) {
+            return;
+        }
+
+        if ($this->UpdateVisualizationValue($state) === true) {
+            $this->SetBuffer('TileStateHash', $stateHash);
+        }
+    }
+
+
+    /**
+     * Tile_State_Build (collects the values shown in the tile from the instance and its variables)
+     *
+     * @return array
+     */
+    private function Tile_State_Build(): array
+    {
+        $statusCode = IPS_GetInstance($this->InstanceID)['InstanceStatus'];
+
+        $stateAR = array();
+        $stateAR['name'] = IPS_GetName($this->InstanceID);
+        $stateAR['statusOK'] = ($statusCode === 102);
+        $stateAR['statusText'] = $this->Tile_StatusText_Get($statusCode);
+        $stateAR['fanLevelCaption'] = $this->Translate('Fan level');
+        $stateAR['fanLevel'] = $this->Tile_VariableFormatted_Get('FanLevel');
+        $stateAR['fanLevelPercent'] = $this->Tile_VariableFormatted_Get('FanLevelPercent');
+
+        return $stateAR;
+    }
+
+
+    /**
+     * Tile_VariableFormatted_Get (returns the formatted value of a variable of the instance, '-' if it does not exist)
+     *
+     * @param string $varIdent
+     * @return string
+     */
+    private function Tile_VariableFormatted_Get(string $varIdent): string
+    {
+        $varID = @$this->GetIDForIdent($varIdent);
+        if ((is_int($varID) === false) || ($varID <= 0) || (IPS_VariableExists($varID) === false)) {
+            return '-';
+        }
+
+        return GetValueFormatted($varID);
+    }
+
+
+    /**
+     * Tile_StatusText_Get (returns the translated text of an instance status, same texts as in the configuration form)
+     *
+     * @param int $statusCode
+     * @return string
+     */
+    private function Tile_StatusText_Get(int $statusCode): string
+    {
+        $statusTextAR = array(
+            101 => 'Creating instance',
+            102 => 'OK',
+            104 => 'Instance is inactive',
+            201 => 'ERROR - IP address is not valid',
+            202 => 'ERROR - IP address is empty',
+            203 => 'ERROR - Password is empty',
+            204 => 'ERROR - Timer interval is not valid. Smallest valid value is 3 seconds',
+            205 => 'ERROR - Login to easyControls failed',
+            206 => 'ERROR - easyControls is not accessible via the network',
+            207 => 'ERROR - A WebFront or tile visualization instance must be selected for push messages',
+            208 => 'ERROR - A email instance must be selected for email messages',
+            209 => 'ERROR - A script must be selected for a own script action'
+        );
+
+        if (array_key_exists($statusCode, $statusTextAR) === true) {
+            return $this->Translate($statusTextAR[$statusCode]);
+        }
+
+        return $this->Translate('Status') . ' ' . $statusCode;
+    }
+}

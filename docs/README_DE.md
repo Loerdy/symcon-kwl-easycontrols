@@ -96,7 +96,11 @@ Zum Auslesen/Steuern der Lüftungsanlage über dieses Modul ist keine Internetve
 - Das Modul kommuniziert mit der easyControls-Steuerung unverschlüsselt per HTTP. Auch das Geräte-Passwort wird bei jeder Anmeldung im Klartext übertragen und kann von Geräten im selben Netzwerk mitgelesen werden.
 - Es wird empfohlen, die Lüftungsanlage in ein eigenes Netzsegment (z. B. VLAN) zu legen, auf das nur IP-Symcon und die tatsächlich benötigten Geräte zugreifen können.
 - Für die Lüftungsanlage sollte ein eigenes Passwort verwendet werden, das nicht auch für andere Zugänge genutzt wird.
-- Die Debug-Ausgabe der Modul-Instanz kann Gerätekennungen und Netzwerkdaten der Anlage enthalten (z. B. Sicherheitsnummer, MAC-Adresse, Seriennummer, Produktionscode, IP-Adresse, Subnetzmaske, Gateway und DNS). Debug-Mitschnitte vor der Weitergabe (z. B. im Forum oder in einem Ticket) um diese Daten bereinigen.
+- Die Debug-Ausgabe der Modul-Instanz kann Gerätekennungen und Netzwerkdaten der Anlage enthalten (z. B. Sicherheitsnummer, MAC-Adresse, Seriennummer, Produktionscode, IP-Adresse, Subnetzmaske, Gateway und DNS). Debug-Mitschnitte vor der Weitergabe (z. B. im Forum oder in einem Ticket) um diese Daten bereinigen.<br><br>
+
+##### 5.5 Eigene Kachel in der Kachel-Visualisierung:<br>
+- Mit der Option „Eigene Kachel in der Kachel-Visualisierung anzeigen“ stellt die Instanz eine eigene Kachel bereit. Welche Darstellung genutzt wird, wird in den Einstellungen der Kachel ausgewählt. Ohne die Option bleibt die bisherige Darstellung unverändert (Standard).
+- Die Kachel zeigt den Status der Instanz und die aktuelle Lüfterstufe. Die Werte stammen aus den Variablen der Instanz; die Kachel fragt die Anlage nicht zusätzlich ab.
 
 
 <br><br>

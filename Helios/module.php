@@ -29,6 +29,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../libs/helios_helper_buffer.php';
 require_once __DIR__ . '/../libs/helios_helper_constants.php';
 require_once __DIR__ . '/../libs/helios_helper_debug.php';
+require_once __DIR__ . '/../libs/helios_helper_tile.php';
 require_once __DIR__ . '/../libs/helios_helper_variables.php';
 
 
@@ -48,7 +49,7 @@ if (!defined('CURLUSERAGENT')) {
 
 class HELIOS extends IPSModule
 {
-    use HeliosHelperBuffer, HeliosHelperDebug, HeliosHelperVariables;
+    use HeliosHelperBuffer, HeliosHelperDebug, HeliosHelperTile, HeliosHelperVariables;
 
     // Set by curl_GET/curl_POST when the device could not be reached (only valid within the current call)
     private $connectionFailed = false;
@@ -80,6 +81,7 @@ class HELIOS extends IPSModule
         $this->RegisterPropertyBoolean('show_devicesysteminformation', true);
         $this->RegisterPropertyBoolean('show_devicesystemsettings', true);
         $this->RegisterPropertyBoolean('show_deviceimage', true);
+        $this->RegisterPropertyBoolean('tile_custom', false);
         $this->RegisterPropertyInteger('filterremainingdayswarning', 14);
         $this->RegisterPropertyInteger('filterchangeinterval', 6);
         $this->RegisterPropertyString('html_table_width', 'auto');
@@ -192,6 +194,9 @@ class HELIOS extends IPSModule
         // A changed configuration (e.g. corrected password) may log in again immediately
         $this->SetBuffer('LoginBlockedUntil', '');
 
+        // Own tile for the tile visualization (optional)
+        $this->Tile_VisualizationType_Set();
+
         // if all checks are passed, set status "OK"
         if ($this->ConfigCheck() === true) {
 
@@ -237,6 +242,8 @@ class HELIOS extends IPSModule
         // Stop timers
         $this->Timer_Control('Update_BasicInfo', 0);
         $this->Timer_Control('Update_Data', 0);
+
+        $this->Tile_Update();
     }
 
 
@@ -1305,6 +1312,7 @@ class HELIOS extends IPSModule
 		{ "type": "CheckBox", "name": "show_devicesysteminformation", "caption": "Show variables with device information" },
 		{ "type": "CheckBox", "name": "show_devicesystemsettings", "caption": "Show variables with device settings" },
 		{ "type": "CheckBox", "name": "show_deviceimage", "caption": "Show image of device" },
+		{ "type": "CheckBox", "name": "tile_custom", "caption": "Show own tile in the tile visualization" },
 		{ "type": "Label", "label": "___________________________________________________________________________________________" },
 		{ "type": "Label", "label": "X days before a due filter change, set the state variable to -warning-:" },
 		{ "type": "NumberSpinner", "name": "filterremainingdayswarning", "caption": "Filter-Warning" },
@@ -1413,6 +1421,7 @@ class HELIOS extends IPSModule
         $ParentInstanceInfoAR = IPS_GetInstance($this->InstanceID);
         if ($ParentInstanceInfoAR['InstanceStatus'] !== $Status) {
             $result = $this->SetStatus($Status);
+            $this->Tile_Update();
         }
 
         return $result;
@@ -1432,6 +1441,7 @@ class HELIOS extends IPSModule
         $ParentInstanceInfoAR = IPS_GetInstance($this->InstanceID);
         if (in_array($ParentInstanceInfoAR['InstanceStatus'], $ErrorStatusAR, true) === true) {
             $result = $this->SetStatus(102);
+            $this->Tile_Update();
         }
 
         return $result;
@@ -5392,6 +5402,7 @@ class HELIOS extends IPSModule
             throw $e;
         } finally {
             $this->updateDataActive = false;
+            $this->Tile_Update();
             IPS_SemaphoreLeave($semaphore);
         }
     }

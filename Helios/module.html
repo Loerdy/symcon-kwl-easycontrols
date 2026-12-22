@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+        }
+
+        .helios-tile {
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100%;
+            padding: var(--margin-top, 12px) var(--margin-side, 12px) var(--margin-bottom, 12px);
+            color: var(--content-color);
+            font-size: var(--font-size, 14px);
+        }
+
+        .helios-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .helios-name {
+            font-weight: 700;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .helios-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .helios-status-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .helios-dot {
+            flex: none;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: var(--accent-color);
+        }
+
+        .helios-tile.helios-error .helios-dot {
+            background-color: var(--error-color, #d32f2f);
+        }
+
+        .helios-fan-caption {
+            opacity: 0.7;
+        }
+
+        .helios-fan-value {
+            font-size: 1.8em;
+            font-weight: 700;
+        }
+
+        .helios-fan-percent {
+            margin-left: 8px;
+            font-size: 0.6em;
+            font-weight: normal;
+            opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+<div class="helios-tile" id="heliosTile">
+    <div class="helios-head">
+        <span class="helios-name" id="heliosName"></span>
+        <span class="helios-status">
+            <span class="helios-dot"></span>
+            <span class="helios-status-text" id="heliosStatusText"></span>
+        </span>
+    </div>
+    <div class="helios-fan">
+        <div class="helios-fan-caption" id="heliosFanCaption"></div>
+        <div class="helios-fan-value">
+            <span id="heliosFanLevel"></span><span class="helios-fan-percent" id="heliosFanPercent"></span>
+        </div>
+    </div>
+</div>
+<script>
+    // Texts are only set with textContent, values from the module are never inserted as HTML
+    function heliosRender(state) {
+        if ((typeof state !== 'object') || (state === null)) {
+            return;
+        }
+        document.getElementById('heliosName').textContent = String(state.name ?? '');
+        document.getElementById('heliosStatusText').textContent = String(state.statusText ?? '');
+        document.getElementById('heliosFanCaption').textContent = String(state.fanLevelCaption ?? '');
+        document.getElementById('heliosFanLevel').textContent = String(state.fanLevel ?? '-');
+        document.getElementById('heliosFanPercent').textContent = String(state.fanLevelPercent ?? '');
+        document.getElementById('heliosTile').classList.toggle('helios-error', state.statusOK !== true);
+    }
+
+    function handleMessage(data) {
+        try {
+            heliosRender(typeof data === 'string' ? JSON.parse(data) : data);
+        } catch (e) {
+            // Invalid data: keep the last shown state
+        }
+    }
+
+    heliosRender(__HELIOS_INITIAL_STATE__);
+</script>
+</body>
+</html>

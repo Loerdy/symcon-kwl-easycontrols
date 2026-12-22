@@ -96,7 +96,12 @@ No Internet connection to the Helios Cloud Portal (www.easycontrols.net) is requ
 - The module communicates with the easyControls control unencrypted via HTTP. The device password is also transmitted in plain text at every login and can be read by other devices in the same network.
 - It is recommended to place the ventilation system in a separate network segment (e.g. a VLAN) that only IP-Symcon and the devices that actually need access can reach.
 - Use a separate password for the ventilation system that is not used for any other access.
-- The debug output of the module instance can contain device identifiers and network data of the ventilation system (e.g. security number, MAC address, serial number, production code, IP address, subnet mask, gateway and DNS). Remove this data from debug logs before sharing them (e.g. in a forum or a ticket).
+- The debug output of the module instance can contain device identifiers and network data of the ventilation system (e.g. security number, MAC address, serial number, production code, IP address, subnet mask, gateway and DNS). Remove this data from debug logs before sharing them (e.g. in a forum or a ticket).<br><br>
+
+##### 5.5 Own tile in the tile visualization:<br>
+- With the option "Show own tile in the tile visualization" the instance provides its own tile. Which presentation is used is selected in the settings of the tile. Without the option the previous presentation remains unchanged (default).
+- The tile shows the status of the instance and the current fan level. The values come from the variables of the instance; the tile does not query the device additionally.
+
 
 
 <br><br>
