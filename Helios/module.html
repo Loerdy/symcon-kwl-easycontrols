@@ -100,7 +100,7 @@
         }
 
         /* Only shown in the full screen view */
-        .helios-image-box, .helios-programs, .helios-presets, .helios-service, .helios-side {
+        .helios-image-box, .helios-programs, .helios-presets, .helios-service, .helios-side, .helios-chart {
             display: none;
         }
 
@@ -263,6 +263,60 @@
             font-weight: 700;
         }
 
+        .helios-chart {
+            flex-direction: column;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .helios-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px 16px;
+        }
+
+        .helios-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+
+        .helios-swatch {
+            flex: none;
+            width: 12px;
+            height: 3px;
+            border-radius: 2px;
+        }
+
+        .helios-chart-plot {
+            position: relative;
+            height: clamp(160px, 28cqh, 280px);
+            touch-action: pan-y;
+        }
+
+        .helios-chart-plot svg {
+            display: block;
+            overflow: visible;
+        }
+
+        .helios-chart-tooltip {
+            position: absolute;
+            top: 0;
+            z-index: 1;
+            padding: 6px 10px;
+            border: 1px solid var(--content-color);
+            border-radius: 6px;
+            background-color: var(--card-color, #ffffff);
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        .helios-chart-tooltip .helios-legend-item {
+            justify-content: space-between;
+            gap: 12px;
+        }
+
         [hidden] {
             display: none !important;
         }
@@ -281,12 +335,13 @@
                 --fullscreen-padding: clamp(24px, 4cqh, 48px);
                 display: grid;
                 grid-template-columns: auto minmax(0, 1fr);
-                grid-template-rows: auto auto auto auto 1fr auto;
+                grid-template-rows: auto auto auto auto auto 1fr auto;
                 grid-template-areas:
                     "image name"
                     "image controls"
                     "side  programs"
                     "side  service"
+                    "side  chart"
                     "side  presets"
                     "footer footer";
                 column-gap: clamp(32px, 4cqi, 72px);
@@ -336,6 +391,11 @@
                 display: flex;
             }
 
+            .helios-chart {
+                grid-area: chart;
+                display: flex;
+            }
+
             /* The temperatures are shown as list in the left column instead */
             .helios-temps {
                 display: none !important;
@@ -365,8 +425,8 @@
                 grid-template-areas:
                     "image name     service"
                     "image controls service"
-                    "side  programs service"
-                    "side  presets  service"
+                    "side  programs chart"
+                    "side  presets  chart"
                     "footer footer  footer";
             }
 
@@ -376,6 +436,10 @@
 
             .helios-service {
                 padding-top: 32px;
+            }
+
+            .helios-chart {
+                align-self: start;
             }
         }
     </style>
@@ -435,6 +499,13 @@
             <button class="helios-button" id="heliosErrorReset" type="button" data-ident="ErrorMsgsReset"></button>
             <button class="helios-button" id="heliosFilterReset" type="button" data-ident="FilterReset"></button>
         </div>
+    </div>
+
+    <div class="helios-chart" id="heliosChart">
+        <div class="helios-caption" id="heliosChartCaption"></div>
+        <div class="helios-legend" id="heliosChartLegend"></div>
+        <div class="helios-chart-plot" id="heliosChartPlot"></div>
+        <div class="helios-caption" id="heliosChartHint"></div>
     </div>
 
     <div class="helios-temps" id="heliosTemps">
@@ -784,6 +855,195 @@
         heliosShow('heliosMessagesInfo', info !== '');
     }
 
+    // Colors of the temperatures, fixed per series (not per position); the tile visualization does not tell
+    // light or dark design, so the brightness of the card color decides
+    const heliosChartColors = {
+        light: {outdoor: '#257de0', supply: '#f47230', extract: '#00b894', exhaust: '#f2a600'},
+        dark: {outdoor: '#338ced', supply: '#e76624', extract: '#00a888', exhaust: '#d28e05'}
+    };
+
+    function heliosChartPalette() {
+        const probe = document.createElement('div');
+        probe.style.color = 'var(--card-color, #ffffff)';
+        document.body.appendChild(probe);
+        const rgb = (getComputedStyle(probe).color.match(/[\d.]+/g) || ['255', '255', '255']).map(Number);
+        probe.remove();
+        const brightness = (0.299 * rgb[0]) + (0.587 * rgb[1]) + (0.114 * rgb[2]);
+        return (brightness < 128) ? heliosChartColors.dark : heliosChartColors.light;
+    }
+
+    function heliosSvg(tag, attributes) {
+        const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        Object.keys(attributes).forEach(function (name) {
+            element.setAttribute(name, String(attributes[name]));
+        });
+        return element;
+    }
+
+    function heliosFormatTemperature(value) {
+        return Number(value).toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' \u00b0C';
+    }
+
+    function heliosFormatHour(timestamp) {
+        return new Date(timestamp * 1000).toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'});
+    }
+
+    function heliosLegendItem(color, caption, value) {
+        const item = heliosElement('div', 'helios-legend-item', null);
+        const label = heliosElement('span', 'helios-legend-item', null);
+        const swatch = heliosElement('span', 'helios-swatch', null);
+        swatch.style.backgroundColor = color;
+        label.append(swatch, heliosElement('span', '', caption));
+        item.appendChild(label);
+        if (heliosExists(value)) {
+            item.appendChild(heliosElement('span', 'helios-section-caption', value));
+        }
+        return item;
+    }
+
+    let heliosChartData = null;
+    let heliosChartKey = '';
+
+    function heliosDrawChart() {
+        const plot = document.getElementById('heliosChartPlot');
+        plot.textContent = '';
+        const chart = heliosChartData;
+        const series = (chart && Array.isArray(chart.series)) ? chart.series.filter(function (entry) {
+            return Array.isArray(entry.points) && (entry.points.length > 0);
+        }) : [];
+        const width = plot.clientWidth;
+        const height = plot.clientHeight;
+        if ((series.length === 0) || (width < 50) || (height < 50)) {
+            return;
+        }
+
+        const colors = heliosChartPalette();
+        const margin = {left: 40, right: 8, top: 8, bottom: 22};
+        let timeMin = Infinity, timeMax = -Infinity, valueMin = Infinity, valueMax = -Infinity;
+        series.forEach(function (entry) {
+            entry.points.forEach(function (point) {
+                timeMin = Math.min(timeMin, point[0]);
+                timeMax = Math.max(timeMax, point[0]);
+                valueMin = Math.min(valueMin, point[1]);
+                valueMax = Math.max(valueMax, point[1]);
+            });
+        });
+        // Axis in whole steps of 1, 2, 5 or 10 degrees with at most five grid lines
+        const step = [1, 2, 5, 10, 20].find(function (candidate) { return (valueMax - valueMin) / candidate <= 4; }) ?? 20;
+        valueMin = Math.floor(valueMin / step) * step;
+        valueMax = Math.max(Math.ceil(valueMax / step) * step, valueMin + step);
+        if (timeMax === timeMin) {
+            timeMin -= 1800;
+            timeMax += 1800;
+        }
+        const x = function (time) { return margin.left + ((time - timeMin) / (timeMax - timeMin)) * (width - margin.left - margin.right); };
+        const y = function (value) { return margin.top + ((valueMax - value) / (valueMax - valueMin)) * (height - margin.top - margin.bottom); };
+
+        const svg = heliosSvg('svg', {width: width, height: height, 'font-size': '0.8em', fill: 'currentColor'});
+        for (let value = valueMin; value <= valueMax; value += step) {
+            svg.appendChild(heliosSvg('line', {x1: margin.left, x2: width - margin.right, y1: y(value), y2: y(value), stroke: 'currentColor', 'stroke-opacity': 0.15}));
+            const label = heliosSvg('text', {x: margin.left - 6, y: y(value), 'text-anchor': 'end', 'dominant-baseline': 'middle', 'fill-opacity': 0.6});
+            label.textContent = value.toLocaleString() + '\u00b0';
+            svg.appendChild(label);
+        }
+        // Time labels every six hours
+        for (let time = Math.ceil(timeMin / 3600) * 3600; time <= timeMax; time += 3600) {
+            if (new Date(time * 1000).getHours() % 6 !== 0) {
+                continue;
+            }
+            const label = heliosSvg('text', {x: x(time), y: height - 4, 'text-anchor': 'middle', 'fill-opacity': 0.6});
+            label.textContent = heliosFormatHour(time);
+            svg.appendChild(label);
+        }
+        series.forEach(function (entry) {
+            svg.appendChild(heliosSvg('polyline', {
+                points: entry.points.map(function (point) { return x(point[0]).toFixed(1) + ',' + y(point[1]).toFixed(1); }).join(' '),
+                fill: 'none', stroke: colors[entry.key] ?? 'currentColor', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'
+            }));
+        });
+
+        // Hover and touch: line at the nearest hour, points of all series and a tooltip with the values
+        const cursor = heliosSvg('g', {visibility: 'hidden'});
+        const cursorLine = heliosSvg('line', {y1: margin.top, y2: height - margin.bottom, stroke: 'currentColor', 'stroke-opacity': 0.4});
+        cursor.appendChild(cursorLine);
+        svg.appendChild(cursor);
+        const tooltip = heliosElement('div', 'helios-chart-tooltip', null);
+        tooltip.hidden = true;
+        const times = Array.from(new Set(series.flatMap(function (entry) { return entry.points.map(function (point) { return point[0]; }); }))).sort(function (a, b) { return a - b; });
+
+        const showCursor = function (event) {
+            const bounds = svg.getBoundingClientRect();
+            const pointerTime = timeMin + ((event.clientX - bounds.left - margin.left) / (width - margin.left - margin.right)) * (timeMax - timeMin);
+            const time = times.reduce(function (best, candidate) { return Math.abs(candidate - pointerTime) < Math.abs(best - pointerTime) ? candidate : best; }, times[0]);
+            cursor.querySelectorAll('circle').forEach(function (circle) { circle.remove(); });
+            cursorLine.setAttribute('x1', String(x(time)));
+            cursorLine.setAttribute('x2', String(x(time)));
+            tooltip.textContent = '';
+            tooltip.appendChild(heliosElement('div', 'helios-caption', heliosFormatHour(time)));
+            series.forEach(function (entry) {
+                const point = entry.points.find(function (candidate) { return candidate[0] === time; });
+                if (!point) {
+                    return;
+                }
+                cursor.appendChild(heliosSvg('circle', {cx: x(time), cy: y(point[1]), r: 4, fill: colors[entry.key] ?? 'currentColor', stroke: 'var(--card-color, #ffffff)', 'stroke-width': 2}));
+                tooltip.appendChild(heliosLegendItem(colors[entry.key] ?? 'currentColor', entry.caption ?? '', heliosFormatTemperature(point[1])));
+            });
+            cursor.setAttribute('visibility', 'visible');
+            tooltip.hidden = false;
+            const left = x(time) + 12;
+            tooltip.style.left = ((left + tooltip.offsetWidth > width) ? Math.max(0, x(time) - 12 - tooltip.offsetWidth) : left) + 'px';
+        };
+        const hideCursor = function () {
+            cursor.setAttribute('visibility', 'hidden');
+            tooltip.hidden = true;
+        };
+        const area = heliosSvg('rect', {x: margin.left, y: 0, width: Math.max(0, width - margin.left - margin.right), height: height, fill: 'transparent'});
+        area.addEventListener('pointermove', showCursor);
+        area.addEventListener('pointerdown', showCursor);
+        area.addEventListener('pointerleave', hideCursor);
+        svg.appendChild(area);
+        plot.append(svg, tooltip);
+    }
+
+    function heliosRenderChart(chart) {
+        const valid = (typeof chart === 'object') && (chart !== null);
+        heliosShow('heliosChart', valid);
+        if (!valid) {
+            return;
+        }
+        heliosText('heliosChartCaption', chart.caption);
+        const series = Array.isArray(chart.series) ? chart.series : [];
+        const colors = heliosChartPalette();
+        const legend = document.getElementById('heliosChartLegend');
+        legend.textContent = '';
+        series.forEach(function (entry) {
+            legend.appendChild(heliosLegendItem(colors[entry.key] ?? 'currentColor', entry.caption ?? '', null));
+        });
+        heliosShow('heliosChartLegend', series.length > 0);
+        heliosShow('heliosChartPlot', series.length > 0);
+        heliosText('heliosChartHint', series.length > 0 ? '' : chart.hint);
+        heliosShow('heliosChartHint', series.length === 0);
+        // Only draw again if the values have changed, so an open tooltip is not removed by other updates
+        // (the colors are part of the key, so a change of the design is shown with the next update)
+        const key = JSON.stringify(series) + colors.outdoor;
+        if (heliosChartKey !== key) {
+            heliosChartKey = key;
+            heliosChartData = chart;
+            heliosDrawChart();
+        }
+    }
+
+    // The plot is drawn in pixels, so it is drawn again when the size of the tile changes
+    let heliosChartSize = '';
+    new ResizeObserver(function () {
+        const plot = document.getElementById('heliosChartPlot');
+        const size = plot.clientWidth + 'x' + plot.clientHeight;
+        if (size !== heliosChartSize) {
+            heliosChartSize = size;
+            heliosDrawChart();
+        }
+    }).observe(document.getElementById('heliosChartPlot'));
+
     function heliosSetImage(image) {
         const exists = (typeof image === 'string') && (image !== '');
         if (exists) {
@@ -826,6 +1086,7 @@
         heliosShow('heliosPrograms', heliosExists(state.operatingModeValue));
         heliosRenderPresets(state);
         heliosRenderService(state);
+        heliosRenderChart(state.chart);
 
         const temperatures = state.temperatures ?? {};
         heliosRenderList('heliosFans', state.fanSpeedsCaption, state.fanSpeeds);

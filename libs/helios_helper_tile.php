@@ -45,6 +45,8 @@ trait HeliosHelperTile
 
         // A newly opened tile receives the complete state here, the next update must not be skipped
         $this->SetBuffer('TileStateHash', '');
+        // The history of the temperatures is read again from the archive when a tile is opened
+        $this->SetBuffer('TileChartHour', '');
 
         $initialState = json_encode($this->Tile_State_Build(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
         if ($initialState === false) {
@@ -218,6 +220,8 @@ trait HeliosHelperTile
             'exhaust' => array('caption' => $this->Translate('Exhaust air'), 'value' => $this->Tile_VariableFormatted_Get('TemperatureExhaustAir'))
         );
 
+        $stateAR['chart'] = $this->Tile_Chart_Get();
+
         // Bypass and heaters; the actual power of a heater only exists if it is configured on the device
         $stateAR['componentsCaption'] = $this->Translate('Components');
         $componentsAR = array();
@@ -334,6 +338,76 @@ trait HeliosHelperTile
         if ($json !== false) {
             $this->SetBuffer('TileMessages', $json);
         }
+    }
+
+
+    /**
+     * Tile_Chart_Get (returns the hourly averages of the four air temperatures of the last 24 hours from the archive;
+     * the result is buffered and only read again in a new hour or when a tile is opened, so the archive is not
+     * queried with every update)
+     *
+     * @return array
+     */
+    private function Tile_Chart_Get(): array
+    {
+        $hour = (string)intdiv(time(), 3600);
+        if ($this->GetBuffer('TileChartHour') === $hour) {
+            $bufferedAR = json_decode($this->GetBuffer('TileChart'), true);
+            if (is_array($bufferedAR) === true) {
+                return $bufferedAR;
+            }
+        }
+
+        $chartAR = array(
+            'caption' => $this->Translate('Temperatures of the last 24 hours (hourly average)'),
+            'hint'    => $this->Translate('For the history enable the logging of "Sensors (CO2, humidity, temperature, VOC)" in the instance.'),
+            'series'  => array()
+        );
+
+        $archiveIDs = IPS_GetInstanceListByModuleID('{43192F0B-135B-4CE7-A0A7-1475603F3060}');
+        if (count($archiveIDs) > 0) {
+            $archiveID = $archiveIDs[0];
+            $end = time();
+            // 24 hourly periods including the current hour; only whole periods are returned (start inside the first period)
+            $start = (intdiv($end, 3600) - 23) * 3600;
+            $seriesIdentsAR = array(
+                'outdoor' => array('TemperatureOutdoorAir', 'Outdoor air'),
+                'supply'  => array('TemperatureSupplyAir', 'Supply air'),
+                'extract' => array('TemperatureExtractAir', 'Extract air'),
+                'exhaust' => array('TemperatureExhaustAir', 'Exhaust air')
+            );
+            foreach ($seriesIdentsAR as $key => $seriesAR) {
+                $varID = $this->Tile_VariableID_Get($seriesAR[0]);
+                if (($varID === 0) || (@AC_GetLoggingStatus($archiveID, $varID) !== true)) {
+                    continue;
+                }
+
+                $valuesAR = @AC_GetAggregatedValues($archiveID, $varID, 0, $start, $end, 0);
+                if (is_array($valuesAR) === false) {
+                    $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0054 // ' . $this->Translate('The values could not be read from the archive') . ' // Ident = ' . $seriesAR[0], 0);
+                    continue;
+                }
+
+                // The archive returns the newest period first
+                $pointsAR = array();
+                foreach (array_reverse($valuesAR) as $valueAR) {
+                    if (is_array($valueAR) && isset($valueAR['TimeStamp'], $valueAR['Avg'])) {
+                        $pointsAR[] = array((int)$valueAR['TimeStamp'], round((float)$valueAR['Avg'], 1));
+                    }
+                }
+                if (count($pointsAR) > 0) {
+                    $chartAR['series'][] = array('key' => $key, 'caption' => $this->Translate($seriesAR[1]), 'points' => $pointsAR);
+                }
+            }
+        }
+
+        $json = json_encode($chartAR);
+        if ($json !== false) {
+            $this->SetBuffer('TileChart', $json);
+            $this->SetBuffer('TileChartHour', $hour);
+        }
+
+        return $chartAR;
     }
 
 
