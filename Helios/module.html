@@ -956,6 +956,11 @@
             svg.appendChild(label);
         }
         series.forEach(function (entry) {
+            // A single hourly value (e.g. shortly after enabling the logging) has no line, it is shown as point
+            if (entry.points.length === 1) {
+                svg.appendChild(heliosSvg('circle', {cx: x(entry.points[0][0]), cy: y(entry.points[0][1]), r: 4, fill: colors[entry.key] ?? 'currentColor'}));
+                return;
+            }
             svg.appendChild(heliosSvg('polyline', {
                 points: entry.points.map(function (point) { return x(point[0]).toFixed(1) + ',' + y(point[1]).toFixed(1); }).join(' '),
                 fill: 'none', stroke: colors[entry.key] ?? 'currentColor', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'
