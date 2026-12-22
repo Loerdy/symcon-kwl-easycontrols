@@ -234,7 +234,7 @@ Auslesen der Restlaufzeit bis zum Wechsel des Filters in Tagen (Integer-Wert).<b
 ```php
     HELIOS_Filter_Reset(int $InstanceID);
 ```
-Zurücksetzen der Restlaufzeit des Filters auf den eingestellten Filter-Wechsel-Intervall (beim Wechsel des Filters).<br><br>
+Zurücksetzen der Restlaufzeit des Filters auf den eingestellten Filter-Wechsel-Intervall (beim Wechsel des Filters). Ist an der Anlage kein Intervall von 3 bis 12 Monaten eingestellt (z. B. 0), wird nichts geschrieben und `false` zurückgegeben (Fehler 0x0055).<br><br>
 
 ```php
     HELIOS_HeatRecoveryEfficiency_Calculate(int $InstanceID);

@@ -3715,6 +3715,10 @@ class HELIOS extends IPSModule
     {
         $filterInterval = $this->Filter_ChangeInterval_Get();
         $result = NULL;
+        if (($filterInterval !== NULL) && (($filterInterval < 3) || ($filterInterval > 12))) {
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0055 // ' . $this->Translate('The filter change interval of the device is not set - set the interval first') . ' // ' . $this->Translate('Change interval') . ' = ' . $filterInterval . ' // ' . $this->Translate('Change interval (min-max)') . ' = 3-12', 0, KL_ERROR);
+            return false;
+        }
         if ($filterInterval !== NULL) {
             $filterIntervalHours = $filterInterval * 30 * 24 * 60;
             $postData = 'v01034=1&v01033=' . $filterIntervalHours;

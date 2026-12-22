@@ -235,7 +235,7 @@ Readout of the remaining time (in days - integer value) until the filter change 
 ```php
     HELIOS_Filter_Reset(int $InstanceID);
 ```
-Resets the remaining time of the filter to the set filter change interval (when changing the filter).<br><br>
+Resets the remaining time of the filter to the set filter change interval (when changing the filter). If the device has no interval of 3 to 12 months set (e.g. 0), nothing is written and `false` is returned (error 0x0055).<br><br>
 
 ```php
     HELIOS_HeatRecoveryEfficiency_Calculate(int $InstanceID);
