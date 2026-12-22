@@ -100,8 +100,8 @@ Zum Auslesen/Steuern der Lüftungsanlage über dieses Modul ist keine Internetve
 
 ##### 5.5 Eigene Kachel in der Kachel-Visualisierung:<br>
 - Mit der Option „Eigene Kachel in der Kachel-Visualisierung anzeigen“ stellt die Instanz eine eigene Kachel bereit. Welche Darstellung genutzt wird, wird in den Einstellungen der Kachel ausgewählt. Ohne die Option bleibt die bisherige Darstellung unverändert (Standard).
-- Mit „Namen der Instanz in der eigenen Kachel anzeigen“ erscheint zusätzlich der Name der Instanz in der Kachel (Standard aus, da die Kachel-Visualisierung bereits einen Titel anzeigt, der sich in den Kacheleinstellungen ausblenden lässt).
-- Die Kachel zeigt den Status der Instanz und die aktuelle Lüfterstufe. Die Werte stammen aus den Variablen der Instanz; die Kachel fragt die Anlage nicht zusätzlich ab.
+- Mit „Namen der Instanz in der eigenen Kachel anzeigen“ erscheint zusätzlich ein Name in der Kachel (Standard aus, da die Kachel-Visualisierung bereits einen Titel anzeigt, der sich in den Kacheleinstellungen ausblenden lässt). Der Name kann im Feld „Name in der eigenen Kachel“ angegeben werden; ist das Feld leer, wird der Name der Instanz verwendet.
+- Die Kachel zeigt den Status der Instanz, die aktuelle Lüfterstufe, die Betriebsart, die Temperaturen von Außen-, Zu-, Ab- und Fortluft, die Rückwärmezahl, die Filter-Restlaufzeit und anstehende Meldungen (Fehler, Warnungen, Infos). Werte, die es bei der Anlage nicht gibt, werden ausgeblendet. Die Werte stammen aus den Variablen der Instanz; die Kachel fragt die Anlage nicht zusätzlich ab.
 
 
 <br><br>

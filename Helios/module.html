@@ -12,8 +12,9 @@
             box-sizing: border-box;
             display: flex;
             flex-direction: column;
-            justify-content: space-between;
+            gap: 12px;
             height: 100%;
+            overflow: hidden;
             padding: var(--margin-top, 12px) var(--margin-side, 12px) var(--margin-bottom, 12px);
             color: var(--content-color);
             font-size: var(--font-size, 14px);
@@ -22,7 +23,6 @@
         .helios-head {
             display: flex;
             align-items: center;
-            justify-content: space-between;
             gap: 8px;
         }
 
@@ -59,8 +59,16 @@
             background-color: var(--error-color, #d32f2f);
         }
 
-        .helios-fan-caption {
+        .helios-caption {
             opacity: 0.7;
+        }
+
+        .helios-main {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 8px 24px;
         }
 
         .helios-fan-value {
@@ -74,6 +82,53 @@
             font-weight: normal;
             opacity: 0.7;
         }
+
+        .helios-mode {
+            text-align: right;
+        }
+
+        .helios-temps {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            align-content: center;
+            gap: 6px 12px;
+            flex: 1;
+        }
+
+        .helios-temp-value {
+            font-size: 1.3em;
+            font-weight: 700;
+        }
+
+        .helios-temp-right {
+            text-align: right;
+        }
+
+        .helios-arrow {
+            opacity: 0.5;
+            text-align: center;
+        }
+
+        .helios-footer {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px 24px;
+        }
+
+        .helios-footer-item {
+            display: flex;
+            gap: 6px;
+        }
+
+        .helios-warn {
+            color: var(--error-color, #d32f2f);
+            font-weight: 700;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
     </style>
 </head>
 <body>
@@ -85,26 +140,127 @@
             <span class="helios-status-text" id="heliosStatusText"></span>
         </span>
     </div>
-    <div class="helios-fan">
-        <div class="helios-fan-caption" id="heliosFanCaption"></div>
-        <div class="helios-fan-value">
-            <span id="heliosFanLevel"></span><span class="helios-fan-percent" id="heliosFanPercent"></span>
+
+    <div class="helios-main">
+        <div id="heliosFan">
+            <div class="helios-caption" id="heliosFanCaption"></div>
+            <div class="helios-fan-value">
+                <span id="heliosFanLevel"></span><span class="helios-fan-percent" id="heliosFanPercent"></span>
+            </div>
+        </div>
+        <div class="helios-mode" id="heliosMode">
+            <div class="helios-caption" id="heliosModeCaption"></div>
+            <div id="heliosModeValue"></div>
+        </div>
+    </div>
+
+    <div class="helios-temps" id="heliosTemps">
+        <div id="heliosTempOutdoor">
+            <div class="helios-caption"></div>
+            <div class="helios-temp-value"></div>
+        </div>
+        <div class="helios-arrow">&#8594;</div>
+        <div class="helios-temp-right" id="heliosTempSupply">
+            <div class="helios-caption"></div>
+            <div class="helios-temp-value"></div>
+        </div>
+        <div id="heliosTempExhaust">
+            <div class="helios-caption"></div>
+            <div class="helios-temp-value"></div>
+        </div>
+        <div class="helios-arrow">&#8592;</div>
+        <div class="helios-temp-right" id="heliosTempExtract">
+            <div class="helios-caption"></div>
+            <div class="helios-temp-value"></div>
+        </div>
+    </div>
+
+    <div class="helios-footer">
+        <div class="helios-footer-item" id="heliosHeatRecovery">
+            <span class="helios-caption" id="heliosHeatRecoveryCaption"></span>
+            <span id="heliosHeatRecoveryValue"></span>
+        </div>
+        <div class="helios-footer-item" id="heliosFilter">
+            <span class="helios-caption" id="heliosFilterCaption"></span>
+            <span id="heliosFilterValue"></span>
+        </div>
+        <div class="helios-footer-item" id="heliosMessages">
+            <span class="helios-caption" id="heliosMessagesCaption"></span>
+            <span id="heliosMessagesValue"></span>
         </div>
     </div>
 </div>
 <script>
     // Texts are only set with textContent, values from the module are never inserted as HTML
+    function heliosText(id, value) {
+        document.getElementById(id).textContent = ((value === null) || (value === undefined)) ? '' : String(value);
+    }
+
+    function heliosExists(value) {
+        return (value !== null) && (value !== undefined);
+    }
+
+    // Variables that do not exist on this device are null: their elements are hidden
+    function heliosShow(id, visible) {
+        document.getElementById(id).hidden = (visible !== true);
+    }
+
+    function heliosRenderTemperature(id, temperature) {
+        const element = document.getElementById(id);
+        const exists = (typeof temperature === 'object') && (temperature !== null) && heliosExists(temperature.value);
+        element.style.visibility = exists ? 'visible' : 'hidden';
+        if (exists) {
+            element.querySelector('.helios-caption').textContent = String(temperature.caption ?? '');
+            element.querySelector('.helios-temp-value').textContent = String(temperature.value);
+        }
+        return exists;
+    }
+
     function heliosRender(state) {
         if ((typeof state !== 'object') || (state === null)) {
             return;
         }
-        document.getElementById('heliosName').textContent = String(state.name ?? '');
-        document.getElementById('heliosName').hidden = (state.showName !== true);
-        document.getElementById('heliosStatusText').textContent = String(state.statusText ?? '');
-        document.getElementById('heliosFanCaption').textContent = String(state.fanLevelCaption ?? '');
-        document.getElementById('heliosFanLevel').textContent = String(state.fanLevel ?? '-');
-        document.getElementById('heliosFanPercent').textContent = String(state.fanLevelPercent ?? '');
+
+        heliosText('heliosName', state.name);
+        heliosShow('heliosName', state.showName === true);
+        heliosText('heliosStatusText', state.statusText);
         document.getElementById('heliosTile').classList.toggle('helios-error', state.statusOK !== true);
+
+        heliosText('heliosFanCaption', state.fanLevelCaption);
+        heliosText('heliosFanLevel', state.fanLevel ?? '-');
+        heliosText('heliosFanPercent', state.fanLevelPercent);
+
+        heliosText('heliosModeCaption', state.operatingModeCaption);
+        heliosText('heliosModeValue', state.operatingMode);
+        heliosShow('heliosMode', heliosExists(state.operatingMode));
+
+        const temperatures = state.temperatures ?? {};
+        let anyTemperature = false;
+        anyTemperature = heliosRenderTemperature('heliosTempOutdoor', temperatures.outdoor) || anyTemperature;
+        anyTemperature = heliosRenderTemperature('heliosTempSupply', temperatures.supply) || anyTemperature;
+        anyTemperature = heliosRenderTemperature('heliosTempExhaust', temperatures.exhaust) || anyTemperature;
+        anyTemperature = heliosRenderTemperature('heliosTempExtract', temperatures.extract) || anyTemperature;
+        heliosShow('heliosTemps', anyTemperature);
+
+        heliosText('heliosHeatRecoveryCaption', state.heatRecoveryCaption);
+        heliosText('heliosHeatRecoveryValue', state.heatRecovery);
+        heliosShow('heliosHeatRecovery', heliosExists(state.heatRecovery));
+
+        heliosText('heliosFilterCaption', state.filterCaption);
+        heliosText('heliosFilterValue', state.filter);
+        document.getElementById('heliosFilterValue').classList.toggle('helios-warn', state.filterWarning === true);
+        heliosShow('heliosFilter', heliosExists(state.filter));
+
+        heliosText('heliosMessagesCaption', state.messagesCaption);
+        const messages = Array.isArray(state.messages) ? state.messages : [];
+        const messagesValue = document.getElementById('heliosMessagesValue');
+        if (messages.length === 0) {
+            messagesValue.textContent = String(state.noMessagesText ?? '');
+            messagesValue.classList.remove('helios-warn');
+        } else {
+            messagesValue.textContent = messages.map(function (message) { return String(message.text ?? ''); }).join(', ');
+            messagesValue.classList.toggle('helios-warn', messages.some(function (message) { return message.level !== 'info'; }));
+        }
     }
 
     function handleMessage(data) {

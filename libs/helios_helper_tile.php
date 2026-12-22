@@ -99,7 +99,8 @@ trait HeliosHelperTile
 
 
     /**
-     * Tile_State_Build (collects the values shown in the tile from the instance and its variables)
+     * Tile_State_Build (collects the values shown in the tile from the instance and its variables;
+     * values of variables that do not exist are null and are hidden in the tile)
      *
      * @return array
      */
@@ -107,33 +108,102 @@ trait HeliosHelperTile
     {
         $statusCode = IPS_GetInstance($this->InstanceID)['InstanceStatus'];
 
+        $name = trim($this->ReadPropertyString('tile_name'));
+        if ($name === '') {
+            $name = IPS_GetName($this->InstanceID);
+        }
+
         $stateAR = array();
         $stateAR['showName'] = $this->ReadPropertyBoolean('tile_show_name');
-        $stateAR['name'] = IPS_GetName($this->InstanceID);
+        $stateAR['name'] = $name;
         $stateAR['statusOK'] = ($statusCode === 102);
         $stateAR['statusText'] = $this->Tile_StatusText_Get($statusCode);
+
+        $stateAR['operatingModeCaption'] = $this->Translate('Operating mode');
+        $stateAR['operatingMode'] = $this->Tile_VariableFormatted_Get('OperatingMode');
         $stateAR['fanLevelCaption'] = $this->Translate('Fan level');
         $stateAR['fanLevel'] = $this->Tile_VariableFormatted_Get('FanLevel');
         $stateAR['fanLevelPercent'] = $this->Tile_VariableFormatted_Get('FanLevelPercent');
+
+        $stateAR['temperatures'] = array(
+            'outdoor' => array('caption' => $this->Translate('Outdoor air'), 'value' => $this->Tile_VariableFormatted_Get('TemperatureOutdoorAir')),
+            'supply'  => array('caption' => $this->Translate('Supply air'), 'value' => $this->Tile_VariableFormatted_Get('TemperatureSupplyAir')),
+            'extract' => array('caption' => $this->Translate('Extract air'), 'value' => $this->Tile_VariableFormatted_Get('TemperatureExtractAir')),
+            'exhaust' => array('caption' => $this->Translate('Exhaust air'), 'value' => $this->Tile_VariableFormatted_Get('TemperatureExhaustAir'))
+        );
+
+        $stateAR['heatRecoveryCaption'] = $this->Translate('Heat recovery efficiency');
+        $stateAR['heatRecovery'] = $this->Tile_VariableFormatted_Get('HeatRecoveryEfficiency');
+        $stateAR['filterCaption'] = $this->Translate('Filter');
+        $stateAR['filter'] = $this->Tile_VariableFormatted_Get('FilterRemainingTime');
+        $stateAR['filterWarning'] = ($this->Tile_VariableBool_Get('FilterRemainingTimeBOOL') === true);
+
+        $messagesAR = array();
+        if ($this->Tile_VariableBool_Get('SystemError') === true) {
+            $messagesAR[] = array('text' => $this->Translate('Error'), 'level' => 'error');
+        }
+        if ($this->Tile_VariableBool_Get('SystemWarning') === true) {
+            $messagesAR[] = array('text' => $this->Translate('Warning'), 'level' => 'warning');
+        }
+        if ($this->Tile_VariableBool_Get('SystemInfo') === true) {
+            $messagesAR[] = array('text' => $this->Translate('Info'), 'level' => 'info');
+        }
+        $stateAR['messagesCaption'] = $this->Translate('Messages');
+        $stateAR['messages'] = $messagesAR;
+        $stateAR['noMessagesText'] = $this->Translate('No messages');
 
         return $stateAR;
     }
 
 
     /**
-     * Tile_VariableFormatted_Get (returns the formatted value of a variable of the instance, '-' if it does not exist)
+     * Tile_VariableID_Get (returns the ID of a variable of the instance, 0 if it does not exist)
      *
      * @param string $varIdent
-     * @return string
+     * @return int
      */
-    private function Tile_VariableFormatted_Get(string $varIdent): string
+    private function Tile_VariableID_Get(string $varIdent): int
     {
         $varID = @$this->GetIDForIdent($varIdent);
         if ((is_int($varID) === false) || ($varID <= 0) || (IPS_VariableExists($varID) === false)) {
-            return '-';
+            return 0;
+        }
+
+        return $varID;
+    }
+
+
+    /**
+     * Tile_VariableFormatted_Get (returns the formatted value of a variable of the instance, null if it does not exist)
+     *
+     * @param string $varIdent
+     * @return string|null
+     */
+    private function Tile_VariableFormatted_Get(string $varIdent): ?string
+    {
+        $varID = $this->Tile_VariableID_Get($varIdent);
+        if ($varID === 0) {
+            return null;
         }
 
         return GetValueFormatted($varID);
+    }
+
+
+    /**
+     * Tile_VariableBool_Get (returns the value of a boolean variable of the instance, null if it does not exist)
+     *
+     * @param string $varIdent
+     * @return bool|null
+     */
+    private function Tile_VariableBool_Get(string $varIdent): ?bool
+    {
+        $varID = $this->Tile_VariableID_Get($varIdent);
+        if ($varID === 0) {
+            return null;
+        }
+
+        return (bool)GetValue($varID);
     }
 
 
