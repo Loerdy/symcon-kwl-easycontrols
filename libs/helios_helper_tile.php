@@ -220,7 +220,8 @@ trait HeliosHelperTile
             'exhaust' => array('caption' => $this->Translate('Exhaust air'), 'value' => $this->Tile_VariableFormatted_Get('TemperatureExhaustAir'))
         );
 
-        $stateAR['chart'] = $this->Tile_Chart_Get();
+        // The archive is only queried if the history is shown
+        $stateAR['chart'] = ($this->ReadPropertyBoolean('tile_chart') === true) ? $this->Tile_Chart_Get() : null;
 
         // Bypass and heaters; the actual power of a heater only exists if it is configured on the device
         $stateAR['componentsCaption'] = $this->Translate('Components');

@@ -10,6 +10,7 @@
             "Show image of device": "Bild des Gerätes anzeigen",
             "Show own tile in the tile visualization": "Eigene Kachel in der Kachel-Visualisierung anzeigen",
             "Settings for the own tile in the tile visualization:": "Einstellungen für die eigene Kachel in der Kachel-Visualisierung:",
+            "Show the temperatures of the last 24 hours in the own tile (requires logging of the sensors)": "Temperaturen der letzten 24 Stunden in der eigenen Kachel anzeigen (benötigt Logging der Fühler)",
             "Heat recovery": "Wärmerückgewinnung",
             "Remaining time": "Restzeit",
             "Temperatures": "Temperaturen",

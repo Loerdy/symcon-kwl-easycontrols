@@ -84,6 +84,7 @@ class HELIOS extends IPSModule
         $this->RegisterPropertyBoolean('tile_custom', false);
         $this->RegisterPropertyBoolean('tile_show_name', false);
         $this->RegisterPropertyString('tile_name', '');
+        $this->RegisterPropertyBoolean('tile_chart', false);
         $this->RegisterPropertyInteger('filterremainingdayswarning', 14);
         $this->RegisterPropertyInteger('filterchangeinterval', 6);
         $this->RegisterPropertyString('html_table_width', 'auto');
@@ -1319,6 +1320,7 @@ class HELIOS extends IPSModule
 		{ "type": "CheckBox", "name": "tile_custom", "caption": "Show own tile in the tile visualization" },
 		{ "type": "CheckBox", "name": "tile_show_name", "caption": "Show the instance name in the own tile" },
 		{ "type": "ValidationTextBox", "name": "tile_name", "caption": "Name in the own tile (empty = instance name)" },
+		{ "type": "CheckBox", "name": "tile_chart", "caption": "Show the temperatures of the last 24 hours in the own tile (requires logging of the sensors)" },
 		{ "type": "Label", "label": "___________________________________________________________________________________________" },
 		{ "type": "Label", "label": "X days before a due filter change, set the state variable to -warning-:" },
 		{ "type": "NumberSpinner", "name": "filterremainingdayswarning", "caption": "Filter-Warning" },

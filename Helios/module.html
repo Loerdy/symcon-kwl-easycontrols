@@ -186,7 +186,7 @@
         .helios-list-row {
             display: flex;
             justify-content: space-between;
-            gap: 12px;
+            gap: 24px;
             white-space: nowrap;
         }
 
@@ -344,7 +344,7 @@
                     "side  chart"
                     "side  presets"
                     "footer footer";
-                column-gap: clamp(32px, 4cqi, 72px);
+                column-gap: clamp(40px, 5cqi, 88px);
                 row-gap: clamp(16px, 3cqh, 32px);
                 padding: var(--fullscreen-padding);
                 /* Scroll instead of cutting off if the extended controls do not fit */
@@ -746,13 +746,6 @@
                         requestAction('OperatingModePresetVacationFanLevel', Number(value));
                     })
                 ]));
-                container.appendChild(heliosPresetRow([
-                    heliosPresetLabel(vacation.dateStartCaption),
-                    dateField('TileVacationDateStart'),
-                    null,
-                    heliosPresetLabel(vacation.dateEndCaption),
-                    dateField('TileVacationDateEnd')
-                ]));
                 // Interval time and on time only apply to the program "Interval"
                 const interval = heliosPresetRow([
                     heliosPresetLabel(vacation.intervalTimeCaption),
@@ -768,6 +761,13 @@
                 ]);
                 interval.id = 'heliosVacationInterval';
                 container.appendChild(interval);
+                container.appendChild(heliosPresetRow([
+                    heliosPresetLabel(vacation.dateStartCaption),
+                    dateField('TileVacationDateStart'),
+                    null,
+                    heliosPresetLabel(vacation.dateEndCaption),
+                    dateField('TileVacationDateEnd')
+                ]));
             }
             container.dataset.presets = key;
         }
