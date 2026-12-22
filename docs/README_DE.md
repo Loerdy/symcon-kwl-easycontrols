@@ -170,7 +170,7 @@ Abfrage aller CO2-Sensoren über eine Funktion. Zurückgegeben wird ein Array mi
 ```php
     HELIOS_Defrost_State_Get(int $InstanceID);
 ```
-Diese Funktion liest den aktuellen Status der Frostschutz-Funktion aus und gibt ein Array mit Baugruppen und einem zugehörigen Bool-Wert zurück. Wenn der Frostschutz aktuell aktiv ist, dann TRUE, ansonsten FALSE.<br><br>
+Diese Funktion liest den aktuellen Status der Frostschutz-Funktion aus und gibt ein Array mit Baugruppen und einem zugehörigen Bool-Wert zurück. Wenn der Frostschutz aktuell aktiv ist, dann TRUE, ansonsten FALSE. Können die Statusmeldungen der Anlage nicht abgerufen werden, gibt die Funktion FALSE zurück und lässt die Variablen unverändert.<br><br>
 
 ```php
     HELIOS_DeviceImage_Get(int $InstanceID);

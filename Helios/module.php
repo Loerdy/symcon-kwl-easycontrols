@@ -3399,6 +3399,12 @@ class HELIOS extends IPSModule
     {
         $dataAR = $this->System_Messages_Status_Get();
 
+        // Without status data the defrost state is unknown: keep the variables unchanged
+        if (is_array($dataAR) === false) {
+            return false;
+        }
+
+        $resultAR = array();
         if ($dataAR[25] === '') {
             $resultAR['HeatExchanger'] = false;
         } else {

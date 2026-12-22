@@ -170,7 +170,7 @@ Query of all CO2 sensors via one function. An array with the sensor numbers 1 to
 ```php
     HELIOS_Defrost_State_Get(int $InstanceID);
 ```
-This function reads the current status of the antifrost function and returns an array with components and a corresponding Boolean value. If the frost protection is currently active, then TRUE will be returned, otherwise FALSE.<br><br>
+This function reads the current status of the antifrost function and returns an array with components and a corresponding Boolean value. If the frost protection is currently active, then TRUE will be returned, otherwise FALSE. If the status messages of the device cannot be retrieved, the function returns FALSE and leaves the variables unchanged.<br><br>
 
 ```php
     HELIOS_DeviceImage_Get(int $InstanceID);
