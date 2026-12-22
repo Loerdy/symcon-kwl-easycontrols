@@ -99,7 +99,7 @@
         }
 
         /* Only shown in the full screen view */
-        .helios-image-box, .helios-programs, .helios-presets, .helios-service, .helios-fans {
+        .helios-image-box, .helios-programs, .helios-presets, .helios-service, .helios-side {
             display: none;
         }
 
@@ -110,16 +110,30 @@
             object-fit: contain;
         }
 
+        /* All presets share one grid, so the captions, fields and units of party, whisper and vacation mode
+           are aligned below each other; every row has six cells */
         .helios-presets {
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .helios-preset-fields {
-            display: flex;
-            flex-wrap: wrap;
+            grid-template-columns: auto auto auto auto auto auto;
+            justify-content: start;
             align-items: center;
             gap: 6px 12px;
+        }
+
+        .helios-preset-row {
+            display: contents;
+        }
+
+        .helios-preset-caption {
+            grid-column: 1 / -1;
+            margin-top: 6px;
+        }
+
+        .helios-presets span {
+            white-space: nowrap;
+        }
+
+        .helios-presets .helios-input, .helios-presets input.helios-input[type="number"] {
+            width: 100%;
         }
 
         .helios-input {
@@ -157,15 +171,22 @@
             opacity: 0.7;
         }
 
-        .helios-fans {
+        .helios-side {
+            flex-direction: column;
+            gap: clamp(12px, 3cqh, 24px);
+        }
+
+        .helios-list {
+            display: flex;
             flex-direction: column;
             gap: 4px;
         }
 
-        .helios-fan-row {
+        .helios-list-row {
             display: flex;
             justify-content: space-between;
             gap: 12px;
+            white-space: nowrap;
         }
 
         .helios-temps {
@@ -252,19 +273,19 @@
             }
         }
 
-        /* Full screen view or large tile in landscape format:
-           left the device image and the fan speeds, in the middle the controls, on the right messages and temperatures */
+        /* Full screen view or large tile in landscape format: left the device image with fan speeds, temperatures
+           and components as lists, in the middle the controls, on the right the messages */
         @container tile (min-width: 760px) and (min-height: 460px) and (min-aspect-ratio: 5 / 4) {
             .helios-tile {
                 --fullscreen-padding: clamp(24px, 4cqh, 48px);
                 display: grid;
-                grid-template-columns: auto minmax(0, 1.3fr) minmax(0, 1fr);
+                grid-template-columns: auto minmax(0, 1.6fr) minmax(0, 1fr);
                 grid-template-rows: auto auto auto 1fr auto;
                 grid-template-areas:
                     "image name     service"
                     "image controls service"
-                    "fans  programs temps"
-                    "fans  presets  temps"
+                    "side  programs service"
+                    "side  presets  service"
                     "footer footer  footer";
                 column-gap: clamp(32px, 4cqi, 72px);
                 row-gap: clamp(16px, 3cqh, 32px);
@@ -297,12 +318,12 @@
 
             .helios-presets {
                 grid-area: presets;
-                display: flex;
+                display: grid;
                 align-self: start;
             }
 
-            .helios-fans {
-                grid-area: fans;
+            .helios-side {
+                grid-area: side;
                 display: flex;
                 align-self: start;
             }
@@ -313,11 +334,9 @@
                 padding-top: 32px;
             }
 
+            /* The temperatures are shown as list in the left column instead */
             .helios-temps {
-                grid-area: temps;
-                align-self: start;
-                margin: 0;
-                overflow: visible;
+                display: none !important;
             }
 
             .helios-footer {
@@ -366,9 +385,19 @@
 
     <div class="helios-presets" id="heliosPresets"></div>
 
-    <div class="helios-fans" id="heliosFans">
-        <div class="helios-caption" id="heliosFansCaption"></div>
-        <div id="heliosFanRows"></div>
+    <div class="helios-side">
+        <div class="helios-list" id="heliosFans">
+            <div class="helios-caption" id="heliosFansCaption"></div>
+            <div class="helios-list" id="heliosFansRows"></div>
+        </div>
+        <div class="helios-list" id="heliosTempList">
+            <div class="helios-caption" id="heliosTempListCaption"></div>
+            <div class="helios-list" id="heliosTempListRows"></div>
+        </div>
+        <div class="helios-list" id="heliosComponents">
+            <div class="helios-caption" id="heliosComponentsCaption"></div>
+            <div class="helios-list" id="heliosComponentsRows"></div>
+        </div>
     </div>
 
     <div class="helios-service" id="heliosService">
@@ -553,15 +582,21 @@
         }
     }
 
-    function heliosPresetBlock(caption, fields) {
-        const block = heliosElement('div', 'helios-control', null);
-        block.appendChild(heliosElement('div', 'helios-caption', caption));
-        const row = heliosElement('div', 'helios-preset-fields', null);
-        fields.forEach(function (field) {
-            row.appendChild(field);
-        });
-        block.appendChild(row);
-        return block;
+    // A row of the preset grid: label, field and unit, twice; missing cells are filled, so the columns stay aligned
+    function heliosPresetRow(cells) {
+        const row = heliosElement('div', 'helios-preset-row', null);
+        for (let index = 0; index < 6; index++) {
+            row.appendChild(cells[index] ?? heliosElement('span', '', null));
+        }
+        return row;
+    }
+
+    function heliosPresetLabel(text) {
+        return heliosElement('span', '', text ?? '');
+    }
+
+    function heliosPresetUnit(text) {
+        return heliosElement('span', 'helios-caption', text ?? '');
     }
 
     function heliosRenderPresets(state) {
@@ -577,13 +612,14 @@
         if (container.dataset.presets !== key) {
             container.textContent = '';
             presets.forEach(function (preset) {
-                container.appendChild(heliosPresetBlock(preset.caption ?? '', [
-                    heliosElement('span', '', state.durationCaption ?? ''),
+                container.appendChild(heliosElement('div', 'helios-caption helios-preset-caption', preset.caption ?? ''));
+                container.appendChild(heliosPresetRow([
+                    heliosPresetLabel(state.durationCaption),
                     heliosNumberInput(String(preset.durationIdent), state.durationMin, state.durationMax, function (value) {
                         requestAction(String(preset.durationIdent), value);
                     }),
-                    heliosElement('span', 'helios-caption', state.minutesCaption ?? ''),
-                    heliosElement('span', '', state.fanLevelCaption ?? ''),
+                    heliosPresetUnit(state.minutesCaption),
+                    heliosPresetLabel(state.fanLevelCaption),
                     heliosSelect(String(preset.fanLevelIdent), levels, function (value) {
                         requestAction(String(preset.fanLevelIdent), Number(value));
                     })
@@ -602,41 +638,40 @@
                     });
                     return input;
                 };
-                const block = heliosPresetBlock(vacation.caption ?? '', [
-                    heliosElement('span', '', vacation.programCaption ?? ''),
+                container.appendChild(heliosElement('div', 'helios-caption helios-preset-caption', vacation.caption ?? ''));
+                container.appendChild(heliosPresetRow([
+                    heliosPresetLabel(vacation.programCaption),
                     heliosSelect('OperatingModePresetVacationProgram', Array.isArray(vacation.programs) ? vacation.programs : [], function (value) {
                         requestAction('OperatingModePresetVacationProgram', Number(value));
                     }),
-                    heliosElement('span', '', state.fanLevelCaption ?? ''),
+                    null,
+                    heliosPresetLabel(state.fanLevelCaption),
                     heliosSelect('OperatingModePresetVacationFanLevel', levels, function (value) {
                         requestAction('OperatingModePresetVacationFanLevel', Number(value));
                     })
-                ]);
-                const dates = heliosElement('div', 'helios-preset-fields', null);
-                dates.append(
-                    heliosElement('span', '', vacation.dateStartCaption ?? ''),
+                ]));
+                container.appendChild(heliosPresetRow([
+                    heliosPresetLabel(vacation.dateStartCaption),
                     dateField('TileVacationDateStart'),
-                    heliosElement('span', '', vacation.dateEndCaption ?? ''),
+                    null,
+                    heliosPresetLabel(vacation.dateEndCaption),
                     dateField('TileVacationDateEnd')
-                );
-                block.appendChild(dates);
+                ]));
                 // Interval time and on time only apply to the program "Interval"
-                const interval = heliosElement('div', 'helios-preset-fields', null);
-                interval.id = 'heliosVacationInterval';
-                interval.append(
-                    heliosElement('span', '', vacation.intervalTimeCaption ?? ''),
+                const interval = heliosPresetRow([
+                    heliosPresetLabel(vacation.intervalTimeCaption),
                     heliosNumberInput('OperatingModePresetVacationIntervalTime', 1, 24, function (value) {
                         requestAction('OperatingModePresetVacationIntervalTime', value);
                     }),
-                    heliosElement('span', 'helios-caption', vacation.hoursCaption ?? ''),
-                    heliosElement('span', '', vacation.activationPeriodCaption ?? ''),
+                    heliosPresetUnit(vacation.hoursCaption),
+                    heliosPresetLabel(vacation.activationPeriodCaption),
                     heliosNumberInput('OperatingModePresetVacationActivationPeriod', 5, 300, function (value) {
                         requestAction('OperatingModePresetVacationActivationPeriod', value);
                     }),
-                    heliosElement('span', 'helios-caption', state.minutesCaption ?? '')
-                );
-                block.appendChild(interval);
-                container.appendChild(block);
+                    heliosPresetUnit(state.minutesCaption)
+                ]);
+                interval.id = 'heliosVacationInterval';
+                container.appendChild(interval);
             }
             container.dataset.presets = key;
         }
@@ -657,17 +692,18 @@
         heliosShow('heliosPresets', (presets.length > 0) || (vacation !== null));
     }
 
-    function heliosRenderFans(state) {
-        heliosText('heliosFansCaption', state.fanSpeedsCaption);
-        const rows = document.getElementById('heliosFanRows');
-        const fans = Array.isArray(state.fanSpeeds) ? state.fanSpeeds : [];
+    // Lists of the left column in the full screen view (caption and value per row); empty lists are hidden
+    function heliosRenderList(id, caption, entries) {
+        heliosText(id + 'Caption', caption);
+        const rows = document.getElementById(id + 'Rows');
+        const list = Array.isArray(entries) ? entries.filter(function (entry) { return heliosExists(entry) && heliosExists(entry.value); }) : [];
         rows.textContent = '';
-        fans.forEach(function (fan) {
-            const row = heliosElement('div', 'helios-fan-row', null);
-            row.append(heliosElement('span', '', fan.caption ?? ''), heliosElement('span', 'helios-section-caption', fan.value ?? ''));
+        list.forEach(function (entry) {
+            const row = heliosElement('div', 'helios-list-row', null);
+            row.append(heliosElement('span', '', entry.caption ?? ''), heliosElement('span', 'helios-section-caption', entry.value));
             rows.appendChild(row);
         });
-        heliosShow('heliosFans', fans.length > 0);
+        heliosShow(id, list.length > 0);
     }
 
     // Resets need a second tap within 5 seconds; the first tap only shows the confirmation text
@@ -759,13 +795,18 @@
         heliosText('heliosProgramsCaption', state.programsCaption);
         heliosRenderProgramButtons(state);
         // The remaining time is only meaningful while a short program is running
-        heliosText('heliosRemainingTime', special ? state.remainingTime : '');
+        const remaining = special && heliosExists(state.remainingTime);
+        heliosText('heliosRemainingTime', remaining ? '· ' + String(state.remainingTimeCaption ?? '') + ' ' + String(state.remainingTime) : '');
+        heliosShow('heliosRemainingTime', remaining);
         heliosShow('heliosPrograms', heliosExists(state.operatingModeValue));
         heliosRenderPresets(state);
-        heliosRenderFans(state);
         heliosRenderService(state);
 
         const temperatures = state.temperatures ?? {};
+        heliosRenderList('heliosFans', state.fanSpeedsCaption, state.fanSpeeds);
+        heliosRenderList('heliosTempList', state.temperaturesCaption,
+            [temperatures.outdoor, temperatures.supply, temperatures.extract, temperatures.exhaust]);
+        heliosRenderList('heliosComponents', state.componentsCaption, state.components);
         let anyTemperature = false;
         anyTemperature = heliosRenderTemperature('heliosTempOutdoor', temperatures.outdoor) || anyTemperature;
         anyTemperature = heliosRenderTemperature('heliosTempSupply', temperatures.supply) || anyTemperature;

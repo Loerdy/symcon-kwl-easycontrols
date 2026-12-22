@@ -142,6 +142,7 @@ trait HeliosHelperTile
             array('value' => 3, 'caption' => $this->Translate('Whisper mode')),
             array('value' => 4, 'caption' => $this->Translate('Vacation mode'))
         );
+        $stateAR['remainingTimeCaption'] = $this->Translate('Remaining time');
         $stateAR['remainingTime'] = $this->Tile_VariableFormatted_Get('OperatingModeRemainingTime');
 
         // Presets of party and whisper mode (existing preset variables); the limits are the same as checked
@@ -209,12 +210,33 @@ trait HeliosHelperTile
         }
         $stateAR['fanSpeeds'] = $fanSpeedsAR;
 
+        $stateAR['temperaturesCaption'] = $this->Translate('Temperatures');
         $stateAR['temperatures'] = array(
             'outdoor' => array('caption' => $this->Translate('Outdoor air'), 'value' => $this->Tile_VariableFormatted_Get('TemperatureOutdoorAir')),
             'supply'  => array('caption' => $this->Translate('Supply air'), 'value' => $this->Tile_VariableFormatted_Get('TemperatureSupplyAir')),
             'extract' => array('caption' => $this->Translate('Extract air'), 'value' => $this->Tile_VariableFormatted_Get('TemperatureExtractAir')),
             'exhaust' => array('caption' => $this->Translate('Exhaust air'), 'value' => $this->Tile_VariableFormatted_Get('TemperatureExhaustAir'))
         );
+
+        // Bypass and heaters; the actual power of a heater only exists if it is configured on the device
+        $stateAR['componentsCaption'] = $this->Translate('Components');
+        $componentsAR = array();
+        $bypass = $this->Tile_VariableFormatted_Get('Bypass');
+        if ($bypass !== null) {
+            $componentsAR[] = array('caption' => $this->Translate('Bypass'), 'value' => $bypass);
+        }
+        foreach (array('Preheater', 'Afterheater') as $heater) {
+            $heaterState = $this->Tile_VariableFormatted_Get($heater . 'State');
+            if ($heaterState === null) {
+                continue;
+            }
+            $heaterPower = $this->Tile_VariableFormatted_Get($heater . 'ActualPower');
+            if ($heaterPower !== null) {
+                $heaterState .= ' · ' . $heaterPower;
+            }
+            $componentsAR[] = array('caption' => $this->Translate($heater), 'value' => $heaterState);
+        }
+        $stateAR['components'] = $componentsAR;
 
         $stateAR['heatRecoveryCaption'] = $this->Translate('Heat recovery');
         $stateAR['heatRecoveryHint'] = $this->Translate('Share of the heat of the extract air that is transferred to the supply air');
