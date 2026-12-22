@@ -14,6 +14,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 ### Behoben
 
 - Eigene Kachel: In schmalen Kacheln verdrängten Wärmerückgewinnung und Filter den Status aus der Fußzeile.
+- Urlaubsbetrieb mit Voreinstellungen: Ein Urlaubsbeginn am heutigen Tag wurde als „in der Vergangenheit“ abgelehnt (Fehler 0x0031), weil das Datum (0:00 Uhr) mit der aktuellen Uhrzeit verglichen wurde. Abgelehnt werden jetzt nur noch Tage vor heute.
 
 ## [2.1.0-beta.2] - 2026-12-22
 

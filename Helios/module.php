@@ -4180,8 +4180,9 @@ class HELIOS extends IPSModule
             $program = 2;
         }
 
-        // Check for invalid presets
-        if ($dateStartX < time()) {
+        // Check for invalid presets; the start date is a day (stored as 0:00), so a start today is allowed and
+        // only days before today are in the past
+        if ($dateStartX < strtotime('today')) {
             $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0031 // ' . $this->Translate('The start date is in the past - processing is canceled') . ' // ' . $this->Translate('Date start') . ' = ' . $dateStart, 0, KL_ERROR);
             $this->OperatingMode_Get();
             return false;
