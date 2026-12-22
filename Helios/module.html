@@ -20,82 +20,66 @@
             font-size: var(--font-size, 14px);
         }
 
-        /* Status on the left: the top right corner is used by the icons of the tile visualization */
-        .helios-head {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            min-width: 0;
-        }
-
+        /* The top right corner is used by the icons of the tile visualization */
         .helios-name {
             font-weight: 700;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
-        }
-
-        .helios-status {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            min-width: 0;
-        }
-
-        .helios-status-text {
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        .helios-dot {
-            flex: none;
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            background-color: var(--accent-color);
-        }
-
-        .helios-tile.helios-error .helios-dot {
-            background-color: var(--error-color, #d32f2f);
+            padding-right: 32px;
         }
 
         .helios-caption {
             opacity: 0.7;
         }
 
-        .helios-main {
+        .helios-controls {
             display: flex;
             flex-wrap: wrap;
-            align-items: flex-end;
             justify-content: space-between;
-            gap: 8px 24px;
+            gap: 12px 24px;
         }
 
-        #heliosFan {
+        .helios-control {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
             min-width: 0;
-            max-width: 100%;
         }
 
-        .helios-fan-value {
-            font-size: 1.8em;
+        .helios-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .helios-button {
+            box-sizing: border-box;
+            min-width: 36px;
+            height: 32px;
+            padding: 0 10px;
+            border: 1px solid var(--content-color);
+            border-radius: 6px;
+            background: transparent;
+            color: var(--content-color);
+            font-family: inherit;
+            font-size: 1em;
+            cursor: pointer;
+            opacity: 0.8;
+        }
+
+        .helios-button.helios-active {
+            border-color: var(--accent-color);
+            background-color: var(--accent-color);
+            color: var(--on-accent-color, #ffffff);
             font-weight: 700;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
+            opacity: 1;
         }
 
-        #heliosFanLevelShort {
-            display: none;
+        .helios-mode-special {
+            align-self: center;
+            font-weight: 700;
         }
-
-        .helios-fan-percent {
-            margin-left: 8px;
-            font-size: 0.6em;
-            font-weight: normal;
-            opacity: 0.7;
-        }
-
 
         .helios-temps {
             display: grid;
@@ -107,6 +91,9 @@
             width: 100%;
             max-width: 640px;
             margin: 0 auto;
+            /* If space is short the temperatures are cut off, not the status in the footer */
+            min-height: 0;
+            overflow: hidden;
         }
 
         .helios-temp-value {
@@ -125,13 +112,41 @@
 
         .helios-footer {
             display: flex;
-            flex-wrap: wrap;
+            align-items: center;
             gap: 4px 24px;
+            margin-top: auto;
         }
 
         .helios-footer-item {
             display: flex;
             gap: 6px;
+            white-space: nowrap;
+        }
+
+        .helios-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-left: auto;
+            min-width: 0;
+            white-space: nowrap;
+        }
+
+        .helios-status-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .helios-dot {
+            flex: none;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: var(--accent-color);
+        }
+
+        .helios-tile.helios-error .helios-dot {
+            background-color: var(--error-color, #d32f2f);
         }
 
         .helios-warn {
@@ -143,45 +158,30 @@
             display: none !important;
         }
 
-        /* Small tiles: only status and fan level */
+        /* Small tiles: controls and status only */
         @media (max-height: 240px) {
-            .helios-mode, .helios-temps, .helios-footer {
+            .helios-temps, .helios-footer-item {
                 display: none !important;
-            }
-        }
-
-        @media (max-width: 300px) {
-            #heliosFanLevel {
-                display: none;
-            }
-
-            #heliosFanLevelShort {
-                display: inline;
             }
         }
     </style>
 </head>
 <body>
 <div class="helios-tile" id="heliosTile">
-    <div class="helios-head">
-        <span class="helios-name" id="heliosName"></span>
-        <span class="helios-status">
-            <span class="helios-dot"></span>
-            <span class="helios-status-text" id="heliosStatusText"></span>
-        </span>
-        <span class="helios-warn" id="heliosMessages"></span>
-    </div>
+    <div class="helios-name" id="heliosName"></div>
 
-    <div class="helios-main">
-        <div id="heliosFan">
-            <div class="helios-caption" id="heliosFanCaption"></div>
-            <div class="helios-fan-value">
-                <span id="heliosFanLevel"></span><span id="heliosFanLevelShort"></span><span class="helios-fan-percent" id="heliosFanPercent"></span>
-            </div>
+    <div class="helios-controls">
+        <div class="helios-control">
+            <div><span class="helios-caption" id="heliosFanCaption"></span> <span class="helios-caption" id="heliosFanPercent"></span></div>
+            <div class="helios-buttons" id="heliosFanButtons"></div>
         </div>
-        <div class="helios-mode" id="heliosMode">
+        <div class="helios-control" id="heliosMode">
             <div class="helios-caption" id="heliosModeCaption"></div>
-            <div id="heliosModeValue"></div>
+            <div class="helios-buttons">
+                <button class="helios-button" id="heliosModeAuto" type="button"></button>
+                <button class="helios-button" id="heliosModeManual" type="button"></button>
+                <span class="helios-mode-special" id="heliosModeSpecial"></span>
+            </div>
         </div>
     </div>
 
@@ -215,6 +215,11 @@
             <span class="helios-caption" id="heliosFilterCaption"></span>
             <span id="heliosFilterValue"></span>
         </div>
+        <div class="helios-status">
+            <span class="helios-warn" id="heliosMessages"></span>
+            <span class="helios-dot"></span>
+            <span class="helios-status-text" id="heliosStatusText"></span>
+        </div>
     </div>
 </div>
 <script>
@@ -243,6 +248,39 @@
         return exists;
     }
 
+    // Shows the clicked button as active right away; the next state from the module confirms or corrects it
+    function heliosSetActive(container, activeButton) {
+        container.querySelectorAll('.helios-button').forEach(function (button) {
+            button.classList.toggle('helios-active', button === activeButton);
+        });
+    }
+
+    function heliosRenderFanButtons(state) {
+        const container = document.getElementById('heliosFanButtons');
+        const levels = Array.isArray(state.fanLevels) ? state.fanLevels : [];
+        const key = JSON.stringify(levels);
+        if (container.dataset.levels !== key) {
+            container.textContent = '';
+            levels.forEach(function (level) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'helios-button';
+                button.dataset.level = String(level.value);
+                button.textContent = String(level.value);
+                button.title = String(level.caption ?? '');
+                button.addEventListener('click', function () {
+                    heliosSetActive(container, button);
+                    requestAction('FanLevel', Number(level.value));
+                });
+                container.appendChild(button);
+            });
+            container.dataset.levels = key;
+        }
+        container.querySelectorAll('.helios-button').forEach(function (button) {
+            button.classList.toggle('helios-active', Number(button.dataset.level) === state.fanLevelValue);
+        });
+    }
+
     function heliosRender(state) {
         if ((typeof state !== 'object') || (state === null)) {
             return;
@@ -254,13 +292,19 @@
         document.getElementById('heliosTile').classList.toggle('helios-error', state.statusOK !== true);
 
         heliosText('heliosFanCaption', state.fanLevelCaption);
-        heliosText('heliosFanLevel', state.fanLevel ?? '-');
-        heliosText('heliosFanLevelShort', state.fanLevelNumber ?? state.fanLevel ?? '-');
         heliosText('heliosFanPercent', state.fanLevelPercent);
+        heliosRenderFanButtons(state);
 
         heliosText('heliosModeCaption', state.operatingModeCaption);
-        heliosText('heliosModeValue', state.operatingMode);
-        heliosShow('heliosMode', heliosExists(state.operatingMode));
+        heliosText('heliosModeAuto', state.operatingModeAutoCaption);
+        heliosText('heliosModeManual', state.operatingModeManualCaption);
+        document.getElementById('heliosModeAuto').classList.toggle('helios-active', state.operatingModeValue === 0);
+        document.getElementById('heliosModeManual').classList.toggle('helios-active', state.operatingModeValue === 1);
+        // Short programs (party, whisper, vacation) are shown as text next to the buttons
+        const special = heliosExists(state.operatingModeValue) && (state.operatingModeValue > 1);
+        heliosText('heliosModeSpecial', special ? state.operatingMode : '');
+        heliosShow('heliosModeSpecial', special);
+        heliosShow('heliosMode', heliosExists(state.operatingModeValue));
 
         const temperatures = state.temperatures ?? {};
         let anyTemperature = false;
@@ -294,6 +338,15 @@
             // Invalid data: keep the last shown state
         }
     }
+
+    document.getElementById('heliosModeAuto').addEventListener('click', function () {
+        heliosSetActive(this.parentElement, this);
+        requestAction('OperatingMode', 0);
+    });
+    document.getElementById('heliosModeManual').addEventListener('click', function () {
+        heliosSetActive(this.parentElement, this);
+        requestAction('OperatingMode', 1);
+    });
 
     heliosRender(__HELIOS_INITIAL_STATE__);
 </script>

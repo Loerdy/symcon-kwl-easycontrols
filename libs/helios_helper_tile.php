@@ -121,12 +121,13 @@ trait HeliosHelperTile
 
         $stateAR['operatingModeCaption'] = $this->Translate('Operating mode');
         $stateAR['operatingMode'] = $this->Tile_VariableFormatted_Get('OperatingMode');
+        $stateAR['operatingModeValue'] = $this->Tile_VariableInteger_Get('OperatingMode');
+        $stateAR['operatingModeAutoCaption'] = $this->Translate('Auto');
+        $stateAR['operatingModeManualCaption'] = $this->Translate('Manual');
         $stateAR['fanLevelCaption'] = $this->Translate('Fan level');
-        $stateAR['fanLevel'] = $this->Tile_VariableFormatted_Get('FanLevel');
-        // Small tiles show only the number of the fan level instead of its profile text
-        $fanLevelID = $this->Tile_VariableID_Get('FanLevel');
-        $stateAR['fanLevelNumber'] = ($fanLevelID > 0) ? (string)GetValue($fanLevelID) : null;
+        $stateAR['fanLevelValue'] = $this->Tile_VariableInteger_Get('FanLevel');
         $stateAR['fanLevelPercent'] = $this->Tile_VariableFormatted_Get('FanLevelPercent');
+        $stateAR['fanLevels'] = $this->Tile_FanLevels_Get();
 
         $stateAR['temperatures'] = array(
             'outdoor' => array('caption' => $this->Translate('Outdoor air'), 'value' => $this->Tile_VariableFormatted_Get('TemperatureOutdoorAir')),
@@ -193,6 +194,53 @@ trait HeliosHelperTile
         }
 
         return GetValueFormatted($varID);
+    }
+
+
+    /**
+     * Tile_VariableInteger_Get (returns the value of an integer variable of the instance, null if it does not exist)
+     *
+     * @param string $varIdent
+     * @return int|null
+     */
+    private function Tile_VariableInteger_Get(string $varIdent): ?int
+    {
+        $varID = $this->Tile_VariableID_Get($varIdent);
+        if ($varID === 0) {
+            return null;
+        }
+
+        return (int)GetValue($varID);
+    }
+
+
+    /**
+     * Tile_FanLevels_Get (returns the fan levels that can be selected in the tile, within the limits of the device;
+     * the captions come from the associations of the profile HELIOS.FanLevel)
+     *
+     * @return array
+     */
+    private function Tile_FanLevels_Get(): array
+    {
+        if (($this->GetBuffer('FanLevelMIN') === '') || ($this->GetBuffer('FanLevelMAX') === '')) {
+            return array();
+        }
+        $fanLevelMIN = (int)$this->GetBuffer('FanLevelMIN');
+        $fanLevelMAX = (int)$this->GetBuffer('FanLevelMAX');
+
+        $captionAR = array();
+        if (IPS_VariableProfileExists('HELIOS.FanLevel') === true) {
+            foreach (IPS_GetVariableProfile('HELIOS.FanLevel')['Associations'] as $association) {
+                $captionAR[(int)$association['Value']] = (string)$association['Name'];
+            }
+        }
+
+        $levelsAR = array();
+        for ($level = $fanLevelMIN; $level <= $fanLevelMAX; $level++) {
+            $levelsAR[] = array('value' => $level, 'caption' => $captionAR[$level] ?? (string)$level);
+        }
+
+        return $levelsAR;
     }
 
 

@@ -2390,6 +2390,9 @@ class HELIOS extends IPSModule
                 // no extra action - only change value of variable
                 break;
         }
+
+        // Actions from the own tile or the visualization should be visible in the tile without waiting for the next update
+        $this->Tile_Update();
     }
 
 
@@ -2533,6 +2536,7 @@ class HELIOS extends IPSModule
                 if ($stage === 0) {
                     $this->FanLevel_Get();
                     $this->FanLevel_Percent_Get();
+                    $this->Tile_Update();
                 }
                 $this->FanSpeed_ExhaustAir_Get();
                 $this->FanSpeed_SupplyAir_Get();
