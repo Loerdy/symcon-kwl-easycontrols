@@ -1,8 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 /*
  * @package       Helios
- * @version       1.0
+ * @version       2.0.0
  * @file          helios_helper_debug.php (This file is part of IP-Symcon module "Helios")
  * @author        Christoph Bach <info@bayaro.net>
  * @link          https://www.bayaro.net
@@ -40,59 +42,39 @@ trait HeliosHelperDebug
 
         if (is_object($messageText)) {
             foreach ($messageText as $Key => $DebugData) {
-                parent::SendDebug($messageTitle . ':' . $Key, $DebugData, 0);
+                parent::SendDebug($messageTitle . ':' . $Key, $this->DataToString($DebugData), 0);
 
                 if ($logMessageType !== 99) {
-                    if (IPS_GetKernelVersion() >= 5.0) {
-                        $this->LogMessage($deviceIP . ' // ' . $messageTitle . ':' . $Key . ' // ' . $DebugData, $logMessageType);
-                    } else {
-                        IPS_LogMessage($deviceIP . ' // ' . $messageTitle . ':' . $Key, $DebugData);
-                    }
+                    $this->LogMessage($deviceIP . ' // ' . $messageTitle . ':' . $Key . ' // ' . $DebugData, $logMessageType);
                 }
 
             }
         } elseif (is_array($messageText)) {
             foreach ($messageText as $Key => $DebugData) {
-                parent::SendDebug($messageTitle . ':' . $Key, $DebugData, 0);
+                parent::SendDebug($messageTitle . ':' . $Key, $this->DataToString($DebugData), 0);
 
                 if ($logMessageType !== 99) {
-                    if (IPS_GetKernelVersion() >= 5.0) {
-                        $this->LogMessage($deviceIP . ' // ' . $messageTitle . ':' . $Key . ' // ' . $DebugData, $logMessageType);
-                    } else {
-                        IPS_LogMessage($deviceIP . ' // ' . $messageTitle . ':' . $Key, $DebugData);
-                    }
+                    $this->LogMessage($deviceIP . ' // ' . $messageTitle . ':' . $Key . ' // ' . $DebugData, $logMessageType);
                 }
             }
         } elseif (is_bool($messageText)) {
             parent::SendDebug($messageTitle, $this->DataToString($messageText), 0);
 
             if ($logMessageType !== 99) {
-                if (IPS_GetKernelVersion() >= 5.0) {
-                    $this->LogMessage($deviceIP . ' // ' . $messageTitle . ' // ' . $messageText, $logMessageType);
-                } else {
-                    IPS_LogMessage($deviceIP . ' // ' . $messageTitle, $messageText);
-                }
+                $this->LogMessage($deviceIP . ' // ' . $messageTitle . ' // ' . $messageText, $logMessageType);
             }
         } else {
             if (IPS_GetKernelRunlevel() === KR_READY) {
                 parent::SendDebug($messageTitle, $this->DataToString($messageText), (int)$messageFormat);
 
                 if ($logMessageType !== 99) {
-                    if (IPS_GetKernelVersion() >= 5.0) {
-                        $this->LogMessage($deviceIP . ' // ' . $messageTitle . ' // ' . $messageText, $logMessageType);
-                    } else {
-                        IPS_LogMessage($deviceIP . ' // ' . $messageTitle, $messageText);
-                    }
+                    $this->LogMessage($deviceIP . ' // ' . $messageTitle . ' // ' . $messageText, $logMessageType);
                 }
             } else {
-                if (IPS_GetKernelVersion() >= 5.0) {
-                    if ($logMessageType !== 99) {
-                        $this->LogMessage($deviceIP . ' // ' . $messageTitle . ' // ' . $messageText, $logMessageType);
-                    } else {
-                        $this->LogMessage($deviceIP . ' // ' . $messageTitle . ' // ' . $messageText, KL_MESSAGE);
-                    }
+                if ($logMessageType !== 99) {
+                    $this->LogMessage($deviceIP . ' // ' . $messageTitle . ' // ' . $messageText, $logMessageType);
                 } else {
-                    IPS_LogMessage($deviceIP . ' // ' . $messageTitle, $messageText);
+                    $this->LogMessage($deviceIP . ' // ' . $messageTitle . ' // ' . $messageText, KL_MESSAGE);
                 }
             }
         }

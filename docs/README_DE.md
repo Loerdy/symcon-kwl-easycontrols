@@ -1,7 +1,7 @@
 ### IP-Symcon Modul // Helios  (Copyright 2019 Christoph Bach - [www.bayaro.net](https://www.bayaro.net))
 ---
-[![Version](https://img.shields.io/badge/IP--Symcon_Version->=%204.3-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
-[![Version](https://img.shields.io/badge/Modul_Version-1.0-green.svg)]()
+[![Version](https://img.shields.io/badge/IP--Symcon_Version->=%209.1-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
+[![Version](https://img.shields.io/badge/Modul_Version-2.0.0-green.svg)]()
 [![Version](https://img.shields.io/badge/Code-PHP-green.svg)]()
 [![License: GPL v3](https://img.shields.io/badge/Lizenz-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)<br><br>
 
@@ -20,7 +20,8 @@
 5. [Bedienungsinformationen](#5-bedienungsinformationen)<br>
 5.1. [Hinweise zu technischen Änderungen an der Lüftungsanlage](#51-hinweise-zu-technischen-nderungen-an-der-lftungsanlagebr)<br>
 5.2. [Hinweise zu Voreinstellungs-Variablen der Kurzprogramme](#52-hinweise-zu-voreinstellungs-variablen-der-kurzprogrammebr)<br>
-5.3. [Hinweise zum Wochenplan in IP-Symcon und Wochenprogramm in easyControls](#53-hinweise-zum-wochenplan-in-ip-symcon-und-wochenprogramm-in-easycontrolsbr)
+5.3. [Hinweise zum Wochenplan in IP-Symcon und Wochenprogramm in easyControls](#53-hinweise-zum-wochenplan-in-ip-symcon-und-wochenprogramm-in-easycontrolsbr)<br>
+5.4. [Hinweise zur Sicherheit der Verbindung](#54-hinweise-zur-sicherheit-der-verbindungbr)
 6. [Befehlsreferenz](#6-befehlsreferenz) 
 7. [Changelog](#7-changelog)
 8. [Lizenz](#8-lizenz)
@@ -32,18 +33,18 @@ Dieses Modul ermöglicht das Auslesen und Steuern von [Helios](https://www.helio
 Zum Auslesen/Steuern der Lüftungsanlage über dieses Modul ist keine Internetverbindung mit dem Helios Cloud-Portal (www.easycontrols.net) erforderlich. Die Kommunikation erfolgt direkt mit der easyControls Steuerung der Lüftungsanlage im lokalen Netzwerk.<br><br> 
 
 **Einstellungsmöglichkeiten in der Modul-Instanz:**
-- Geräte IP
+- Geräte IP (IPv4-Adresse)
 - Geräte Passwort
 - Aktualisierungsintervall der Gerätedaten
 - De/aktivieren von verschiedenen Variablengruppen
 - Bild des Gerätes auslesen und als Medienobjekt anzeigen
 - Wie viele Tage vor Filterwechsel die Zustandsvariable auf -Warnung- gesetzt werden soll
-- Intervall für den Filter-Wechsel
-- Optischen Darstellung der Status-/Fehler-/Warnung- und Info-Meldungen
+- Optischen Darstellung der Status-/Fehler-/Warnung- und Info-Meldungen (Tabellenbreite: `auto` oder eine Zahl mit `px`, `%`, `em` oder `rem`, z. B. `100%`; leer = keine feste Breite; Hintergrund-, Titel- und Textfarbe „transparent“ = Farbe des Designs der Visualisierung, Standard bei neuen Instanzen)
 - Vorgegebene Namen der easyControls-Wochenprogramme durch eigenen Text ersetzen (nur in IP-Symcon)
 - Logging für verschiedene Variablen-Gruppen des Moduls de/aktivieren
-- Konfiguration der Benachrichtigungsmethode(n)
+- Konfiguration der Benachrichtigungsmethode(n): Push-Nachricht über eine WebFront-Instanz und/oder eine Kachel-Visualisierungs-Instanz (gültige IP-Symcon-Subskription erforderlich), E-Mail, eigenes Skript
 - Themengebiete für Benachrichtigungen de/aktivieren
+- Geräte-Adresse (IP) im Benachrichtigungstext weglassen (Push, E-Mail und `helios_text` beim eigenen Skript; der Parameter `helios_host` bleibt erhalten)
 - Modul-Einstellungen (Ping-Überprüfung des Gerätes und erweiterte Debug-Ausgaben de/aktivieren)
 
 
@@ -58,17 +59,17 @@ Zum Auslesen/Steuern der Lüftungsanlage über dieses Modul ist keine Internetve
 
 <br><br>
 ## 3. Systemanforderungen
-- IP-Symcon ab Version 4.3
+- IP-Symcon ab Version 9.1
 - Helios KWL Lüftungsanlage mit easyControls Steuerung
 
 
 <br><br>
 ## 4. Installation
-**IPS Version ab 5.1 - Installation über den Module-Store**
+**Installation über den Module-Store**
 - Das Modul kann ganz einfach über den Module-Store von IP-Symcon installiert  werden - einfach im Store nach "Helios" suchen.<br>
 
-**IPS Version kleiner 5.1 - Installation über Module-Control**
-- Bei IP-Symcon Versionen kleiner 5.1 steht der Module-Store noch nicht zur Verfügung - hier muss manuell über die Kern Instanz "Module Control" die folgende URL hinzugefügt werden:<br>
+**Alternativ: Installation über Module-Control**
+- Ohne Module-Store kann über die Kern Instanz "Module Control" die folgende URL hinzugefügt werden:<br>
 `https://github.com/helios-ventilatoren/symcon-kwl-easycontrols.git`
 
 ...danach kann im Objektbaum von IP-Symcon eine neue Instanz "Helios KWL" hinzugefügt werden. Dann muss nur noch die IP der Lüftungsanlage sowie das easyControls Passwort eintragen werden. Alle weiteren Einstellungen sind optional, um das Modul und die Variablen auf eure Bedürfnisse/Wünsche anzupassen.
@@ -89,7 +90,13 @@ Zum Auslesen/Steuern der Lüftungsanlage über dieses Modul ist keine Internetve
 - Wird der Wochenplan im IP-Symcon aktiviert, dann wird das Wochenprogramm im easyControls automatisch deaktiviert!
 - Wird der Wochenplan im IP-Symcon deaktiviert, dann wird das Wochenprogramm im easyControls nicht automatisch aktiviert!
 - Wird das Wochenprogramm im easyControls aktiviert, dann wird der Wochenplan im IP-Symcon automatisch deaktiviert!
-- Wird das Wochenprogramm im easyControls deaktiviert, dann wird der Wochenplan im IP-Symcon nicht automatisch aktiviert!
+- Wird das Wochenprogramm im easyControls deaktiviert, dann wird der Wochenplan im IP-Symcon nicht automatisch aktiviert!<br><br>
+
+##### 5.4 Hinweise zur Sicherheit der Verbindung:<br>
+- Das Modul kommuniziert mit der easyControls-Steuerung unverschlüsselt per HTTP. Auch das Geräte-Passwort wird bei jeder Anmeldung im Klartext übertragen und kann von Geräten im selben Netzwerk mitgelesen werden.
+- Es wird empfohlen, die Lüftungsanlage in ein eigenes Netzsegment (z. B. VLAN) zu legen, auf das nur IP-Symcon und die tatsächlich benötigten Geräte zugreifen können.
+- Für die Lüftungsanlage sollte ein eigenes Passwort verwendet werden, das nicht auch für andere Zugänge genutzt wird.
+- Die Debug-Ausgabe der Modul-Instanz kann Gerätekennungen und Netzwerkdaten der Anlage enthalten (z. B. Sicherheitsnummer, MAC-Adresse, Seriennummer, Produktionscode, IP-Adresse, Subnetzmaske, Gateway und DNS). Debug-Mitschnitte vor der Weitergabe (z. B. im Forum oder in einem Ticket) um diese Daten bereinigen.
 
 
 <br><br>
@@ -163,7 +170,7 @@ Abfrage aller CO2-Sensoren über eine Funktion. Zurückgegeben wird ein Array mi
 ```php
     HELIOS_Defrost_State_Get(int $InstanceID);
 ```
-Diese Funktion liest den aktuellen Status der Frostschutz-Funktion aus und gibt ein Array mit Baugruppen und einem zugehörigen Bool-Wert zurück. Wenn der Frostschutz aktuell aktiv ist, dann TRUE, ansonsten FALSE.<br><br>
+Diese Funktion liest den aktuellen Status der Frostschutz-Funktion aus und gibt ein Array mit Baugruppen und einem zugehörigen Bool-Wert zurück. Wenn der Frostschutz aktuell aktiv ist, dann TRUE, ansonsten FALSE. Können die Statusmeldungen der Anlage nicht abgerufen werden, gibt die Funktion FALSE zurück und lässt die Variablen unverändert.<br><br>
 
 ```php
     HELIOS_DeviceImage_Get(int $InstanceID);
@@ -191,6 +198,7 @@ Bei dieser Funktion wird die minimale Lüferstufe (Einstellung in easyControls) 
 ```
 Setzen der aktuellen Lüferstufe auf den bei $fanlevel angegebenen Wert (0/1 bis 4) für die bei $minutes angegebene Zeit (in Minuten). Die verbundene Anlage wird automatisch auf manuelle Betriebsart und die angegebene Lüfterstufe eingestellt.<br>
 Nach der angegebenen Zeit wird die verbundene Anlage wieder auf die Betriebsart "Automatisch" gestellt.<br>
+Wird vor Ablauf der Zeit ein anderer Befehl zu Lüfterstufe oder Betriebsart gegeben (z. B. `HELIOS_FanLevel_Set`, `HELIOS_OperatingMode_Set`, Party-, Ruhe- oder Urlaubsbetrieb, auch über die Visualisierung oder den Wochenplan), entfällt das Zurückstellen auf "Automatisch".<br>
 Bei dieser Funktion wird die minimale Lüferstufe (Einstellung in easyControls) beachtet. Darf als minimale Lüferstufe nur die Stufe 1 gewählt werden, dann kann auch über diese Funktion minimal nur die Stufe 1 gesetzt werden.<br><br>
 
 ```php
@@ -277,6 +285,13 @@ Zurückgegeben wird ein Array mit "Description" (Beschreibung des Sensores aus e
 Abfrage aller Feuchte-Sensoren über eine Funktion. Zurückgegeben wird ein Array mit den Sensornummern 1 bis 8 und (sofern der jeweilige Sensor verbaut ist) die Beschreibung/Text, die aktuelle relative Feuchtigkeit und die aktuelle Temperatur in Grad Celsius.<br><br>
 
 ```php
+    HELIOS_Notification_Test(int $InstanceID);
+```
+Sendet eine Test-Benachrichtigung über die in der Modul-Instanz aktivierten Benachrichtigungskanäle (Push-Nachricht, E-Mail, eigenes Skript). Die Test-Benachrichtigung verwendet das Thema "Fehlermeldungen in der Anlage" und wird nur gesendet, wenn dieses Thema in der Modul-Instanz aktiviert ist. Die Funktion entspricht dem Button "Test-Benachrichtigung senden" in der Modul-Instanz. Der Titel der Test-Benachrichtigung lautet "Helios easyControls // TEST", das Thema (`helios_topic` beim eigenen Skript) ist `errors`.<br>
+Die Funktion gibt immer TRUE zurück, auch wenn keine Benachrichtigung gesendet wurde.<br>
+Eine Test-Benachrichtigung kann beliebig oft gesendet werden. Sie hat keinen Einfluss darauf, ob eine echte Fehler-Benachrichtigung gesendet wird.<br><br>
+
+```php
     HELIOS_OperatingMode_Get(int $InstanceID);
 ```
 Abfragen der aktuellen Betriebsart. Zurückgegeben wird ein Integer-Wert mit folgenden möglichen Werten:<br>
@@ -311,17 +326,17 @@ Auslesen der Restlaufzeit des aktuellen Kurzprogrammes. Zurückgegeben wird ein 
 Setzen der aktuellen Betriebsart der verbundenen Anlage. Gültige Werte für $mode sind "auto" oder "manu".<br><br>
 
 ```php
-    HELIOS_OperatingMode_Vacation_Set(int $InstanceID, bool $activate, int $program, int $fanlevel, string $dateStart, string $dateEnd, int $intervalTime, int $activationPeriod);
+    HELIOS_OperatingMode_Vacation_Set(int $InstanceID, int $program, int $fanlevel, string $dateStart, string $dateEnd, int $intervalTime, int $activationPeriod);
 ```
 Funktion zum De/aktivieren des Kurzprogramm "Urlaubsbetrieb".<br>
-Wird beim Parameter $active FALSE übergeben, dann wird der Urlaubsbetrieb beendet und die Anlage auf die Betriebsart "Automatisch" gestellt.<br>
-Setzt man den Parameter $activate auf TRUE, dann müssen die folgenden Parameter mit angegeben werden:<br>
+Wird für $program der Wert 0 übergeben, dann wird der Urlaubsbetrieb beendet und die Anlage auf die Betriebsart "Automatisch" gestellt. Die übrigen Parameter müssen dabei angegeben werden, werden aber nicht ausgewertet.<br>
+Zum Aktivieren gelten folgende Werte:<br>
 - program = 0 Aus, 1 Intervall, 2 Konstant
 - fanlevel = 0/1 bis 4 (unter Beachtung der minimal erlaubten Lüfterstufe)
 - dateStart = DD.MM.YYYY oder MM.DD.YYYY oder YYYY.MM.DD (je nach Einstellung im easyControls UI)
 - dateEnd = DD.MM.YYYY oder MM.DD.YYYY oder YYYY.MM.DD (je nach Einstellung im easyControls UI)
-- intervalTime = 1 bis 24 Stunden (nur bei "program 1" notwendig/verfügbar)
-- activationPeriod = 5 bis 300 Minuten (nur bei "program 1" notwendig/verfügbar)<br><br>
+- intervalTime = 1 bis 24 Stunden (wirkt nur bei "program 1", muss aber immer im gültigen Bereich angegeben werden)
+- activationPeriod = 5 bis 300 Minuten (wirkt nur bei "program 1", muss aber immer im gültigen Bereich angegeben werden)<br><br>
 
 ```php
     HELIOS_OperatingMode_Vacation_SetWithPresets(int $InstanceID);
@@ -417,6 +432,12 @@ Auslesen der in easyControls eingestellten Sprache. Zurückgeben wird das Lände
     HELIOS_System_MACAddress_Get(int $InstanceID);
 ```
 Liest die MAC-Adresse der verbundenen Anlage aus. Zurückgegeben wird ein String im Format "XX:XX:XX:XX:XX:XX".<br><br>
+
+```php
+    HELIOS_System_Messages_DataExchange_Get(int $InstanceID);
+```
+Liest die Meldung zum Datenaustausch (z. B. Fehler beim Herunterladen einer Datei oder fehlende Internetverbindung) aus der verbundenen Anlage aus und gibt ein Array mit den Einträgen 1 bis 10 zurück.<br>
+Im Falle einer Meldung steht im zugehörigen Array-Eintrag nicht "", sondern die entsprechende Meldung. Kann der Wert nicht ausgelesen werden oder ist er ungültig, wird FALSE zurückgegeben.<br><br>
 
 ```php
     HELIOS_System_Messages_Error_Get(int $InstanceID);
@@ -601,6 +622,17 @@ Ist der angefragte Sensor nicht vorhanden, wird FALSE zurückgegeben.<br><br>
 Abfrage aller Temperatur-Sensoren über eine Funktion. Zurückgegeben wird ein Array mit den Sensornummern 1 bis 7 und (sofern der jeweilige Sensor verbaut ist) die Beschreibung/Text und die aktuelle Temperatur in Grad Celsius.<br><br>
 
 ```php
+    HELIOS_Timer_Control(int $InstanceID, string $TimerName, int $option);
+```
+Interne Funktion zur Steuerung der Timer der Modul-Instanz. Sie wird von den Timern selbst aufgerufen und ist nicht für die Verwendung in eigenen Skripten vorgesehen.<br>
+Gültige Werte für $TimerName sind "Update_BasicInfo", "Update_Data", "FanLevel_Period" und "GetAfterSet".<br>
+Gültige Integer-Werte für $option sind:<br>
+- 0 (Timer stoppen)<br>
+- 1 (Timer im vorgesehenen Intervall starten)<br>
+- 2 (die zum Timer gehörenden Funktionen sofort ausführen; bei "FanLevel_Period" wird dabei die Betriebsart der Anlage auf Automatisch gesetzt)<br>
+Gibt TRUE oder FALSE zurück.<br><br>
+
+```php
     HELIOS_VOCControl_Get(int $InstanceID);
 ```
 Liest die aktuelle Einstellung der VOC-Steuerung aus und gibt diesen als Integer-Wert zurück.<br>
@@ -656,7 +688,8 @@ Bitte den Abschnitt [Hinweise zum Wochenplan in IP-Symcon und Wochenprogramm in 
 ```php
     HELIOS_Update_Data(int $InstanceID);
 ```  
-Liest alle Informationen (inkl. System-Informationen) zum Gerät von easyControls aus, gibt die Daten als Array zurück schreibt die Daten in die jeweiligen Variablen.<br><br>
+Liest alle Informationen (inkl. System-Informationen) zum Gerät von easyControls aus, gibt die Daten als Array zurück schreibt die Daten in die jeweiligen Variablen.<br>
+Läuft für dieselbe Instanz bereits eine Aktualisierung, wird der Aufruf übersprungen. Ist die Anlage nicht erreichbar, wird die Aktualisierung nach dem ersten Verbindungsfehler abgebrochen. In beiden Fällen ist der Rückgabewert `false`.<br><br>
 
 ```php
     HELIOS_Update_System_Data(int $InstanceID);
@@ -666,8 +699,7 @@ Liest die System-Informationen zum Gerät von easyControls aus, gibt die Daten a
 
 <br><br>
 ## 7. Changelog
-Version 1.0:
-- Erster Release
+Siehe [CHANGELOG.md](../CHANGELOG.md).
 
 
 <br><br>

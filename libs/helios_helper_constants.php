@@ -1,8 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 /*
  * @package       Helios
- * @version       1.0
+ * @version       2.0.0
  * @file          helios_helper_constants.php (This file is part of IP-Symcon module "Helios")
  * @author        Christoph Bach <info@bayaro.net>
  * @link          https://www.bayaro.net

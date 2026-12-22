@@ -1,8 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 /*
  * @package       Helios
- * @version       1.0
+ * @version       2.0.0
  * @file          helios_helper_variables.php (This file is part of IP-Symcon module "Helios")
  * @author        Christoph Bach <info@bayaro.net>
  * @link          https://www.bayaro.net
@@ -64,19 +66,13 @@ trait HeliosHelperVariables
      */
     protected function GetValue($varIdent)
     {
-        if (IPS_GetKernelVersion() >= 5) {
-            return parent::GetValue($varIdent);
-        }
-
-        return GetValue($this->GetIDForIdent($varIdent));
+        return parent::GetValue($varIdent);
     }
 
 
     protected function RegisterReference($objectID)
     {
-        if (IPS_GetKernelVersion() >= 5.1) {
-            parent::RegisterReference($objectID);
-        }
+        parent::RegisterReference($objectID);
     }
 
 
@@ -102,48 +98,25 @@ trait HeliosHelperVariables
     {
         $VarID = @$this->GetIDForIdent($varIdent);
 
-        if (IPS_GetKernelVersion() >= 5) {
-            if ($VarID > 0) {
-                switch (IPS_GetVariable($VarID)['VariableType']) {
-                    case 0:
-                        parent::SetValue($varIdent, (bool)$value);
-                        break;
+        if ($VarID > 0) {
+            switch (IPS_GetVariable($VarID)['VariableType']) {
+                case 0:
+                    parent::SetValue($varIdent, (bool)$value);
+                    break;
 
-                    case 1:
-                        parent::SetValue($varIdent, (int)$value);
-                        break;
+                case 1:
+                    parent::SetValue($varIdent, (int)$value);
+                    break;
 
-                    case 2:
-                        parent::SetValue($varIdent, (float)$value);
-                        break;
+                case 2:
+                    parent::SetValue($varIdent, (float)$value);
+                    break;
 
-                    case 3:
-                        parent::SetValue($varIdent, (string)$value);
-                        break;
-                }
-                return true;
+                case 3:
+                    parent::SetValue($varIdent, (string)$value);
+                    break;
             }
-        } else {
-            if ($VarID > 0) {
-                switch (IPS_GetVariable($VarID)['VariableType']) {
-                    case 0:
-                        SetValue($VarID, (bool)$value);
-                        break;
-
-                    case 1:
-                        SetValue($VarID, (int)$value);
-                        break;
-
-                    case 2:
-                        SetValue($VarID, (float)$value);
-                        break;
-
-                    case 3:
-                        SetValue($VarID, (string)$value);
-                        break;
-                }
-                return true;
-            }
+            return true;
         }
 
         return false;
@@ -183,22 +156,17 @@ trait HeliosHelperVariables
      */
     protected function SetValue_ToDefaultOnce($varIdent, $defaultAttribute)
     {
-        if (IPS_GetKernelVersion() < 5.1) {
-            if (IPS_GetKernelVersion() >= 5.0) {
-                $this->LogMessage('HELIOS // ' . __FUNCTION__ . ' // ' . $this->Translate('INFO') . ' // ' . $this->Translate('Setting default values is only possible with IP-Symcon Version 5.1 and later'), KL_NOTIFY);
-            } else {
-                IPS_LogMessage('HELIOS // ' . __FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Setting default values is only possible with IP-Symcon Version 5.1 and later'));
-            }
-            return false;
-        }
-
         if ($this->ReadAttributeBoolean($defaultAttribute . '_DONE') === true) {
             return false;
         }
         $this->WriteAttributeBoolean($defaultAttribute . '_DONE', true);
 
         $defaultValue = NULL;
-        $defaultAttributeType = @IPS_GetVariable($this->GetIDForIdent($varIdent))['VariableType'];
+        $defaultAttributeType = NULL;
+        $varID = @$this->GetIDForIdent($varIdent);
+        if (is_int($varID) && ($varID > 0) && (IPS_VariableExists($varID) === true)) {
+            $defaultAttributeType = IPS_GetVariable($varID)['VariableType'];
+        }
         if ($defaultAttributeType === 0) {
             $defaultValue = $this->ReadAttributeBoolean($defaultAttribute);
         } elseif ($defaultAttributeType === 1) {
@@ -210,11 +178,7 @@ trait HeliosHelperVariables
         }
 
         if ($defaultValue === NULL) {
-            if (IPS_GetKernelVersion() >= 5.0) {
-                $this->LogMessage('HELIOS // ' . __FUNCTION__ . ' // ' . $this->Translate('ERROR') . ' // ' . $this->Translate('Default value for variable could not be determined'), KL_ERROR);
-            } else {
-                IPS_LogMessage('HELIOS // ' . __FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Default value for variable could not be determined'));
-            }
+            $this->LogMessage('HELIOS // ' . __FUNCTION__ . ' // ' . $this->Translate('ERROR') . ' // ' . $this->Translate('Default value for variable could not be determined'), KL_ERROR);
             return false;
         }
 
@@ -224,7 +188,7 @@ trait HeliosHelperVariables
 
     protected function UnregisterReference($objectID)
     {
-        if (method_exists('IPSModule', 'UnregisterReference ') === true) {
+        if (method_exists('IPSModule', 'UnregisterReference') === true) {
             parent::UnregisterReference($objectID);
         }
     }
@@ -261,6 +225,10 @@ trait HeliosHelperVariables
             $positionX = $position;
         }
 
+        // Icon and visibility are only set for a new variable, so that changes made by the user are kept
+        $varIDBefore = @$this->GetIDForIdent($varIdent);
+        $varIsNew = !(is_int($varIDBefore) && ($varIDBefore > 0));
+
         $varID = 0;
         switch ($varType) {
             case 0:
@@ -282,7 +250,7 @@ trait HeliosHelperVariables
 
         if ($varID > 0) {
 
-            if ($varIcon !== '') {
+            if (($varIcon !== '') && ($varIsNew === true)) {
                 IPS_SetIcon($varID, $varIcon);
             }
 
@@ -290,7 +258,9 @@ trait HeliosHelperVariables
                 IPS_SetPosition($varID, $positionX);
             }
 
-            IPS_SetHidden($varID, $hide);
+            if ($varIsNew === true) {
+                IPS_SetHidden($varID, $hide);
+            }
 
             if ($enableAction === true) {
                 $this->EnableAction($varIdent);

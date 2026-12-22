@@ -1,8 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 /*
  * @package       Helios
- * @version       1.0
+ * @version       2.0.0
  * @file          module.php (This file is part of IP-Symcon module "Helios")
  * @author        Christoph Bach <info@bayaro.net>
  * @link          https://www.bayaro.net
@@ -36,6 +38,9 @@ if (!defined('CURLTIMEOUTCONNECTMS')) {
 if (!defined('CURLTIMEOUTMS')) {
     define('CURLTIMEOUTMS', 9000);
 }
+if (!defined('LOGINRETRYDELAYSEC')) {
+    define('LOGINRETRYDELAYSEC', 300);
+}
 if (!defined('CURLUSERAGENT')) {
     define('CURLUSERAGENT', 'IP-Symcon_' . IPS_GetKernelVersion() . '_' . IPS_GetKernelPlatform() . '_' . IPS_GetKernelRevision());
 }
@@ -45,12 +50,26 @@ class HELIOS extends IPSModule
 {
     use HeliosHelperBuffer, HeliosHelperDebug, HeliosHelperVariables;
 
+    // Set by curl_GET/curl_POST when the device could not be reached (only valid within the current call)
+    private $connectionFailed = false;
+
+    // Set by Login_easyControlsGUI when the device rejected the login or no login may be attempted yet
+    // (only valid within the current call)
+    private $loginRejected = false;
+
+    // True while Update_Data is running in the current call (see Connection_Failed)
+    private $updateDataActive = false;
+
+    // Nesting depth of the write lock within the current call (see WriteLock_Enter)
+    private $writeLockDepth = 0;
+
 
     /**
      * Create (internal SDK function)
      *
+     * @return void
      */
-    public function Create()
+    public function Create(): void
     {
         parent::Create();
 
@@ -65,8 +84,9 @@ class HELIOS extends IPSModule
         $this->RegisterPropertyInteger('filterchangeinterval', 6);
         $this->RegisterPropertyString('html_table_width', 'auto');
         $this->RegisterPropertyInteger('html_color_background', -1);
-        $this->RegisterPropertyInteger('html_color_title', 14079702);
-        $this->RegisterPropertyInteger('html_color_text', 14079702);
+        // -1 = no fixed color, the text color of the visualization design is used
+        $this->RegisterPropertyInteger('html_color_title', -1);
+        $this->RegisterPropertyInteger('html_color_text', -1);
         $this->RegisterPropertyInteger('html_fontsize_title', 16);
         $this->RegisterPropertyInteger('html_fontsize_text', 14);
         $this->RegisterPropertyString('weekprogram_0_name', 'Standard 1');
@@ -84,6 +104,7 @@ class HELIOS extends IPSModule
         $this->RegisterPropertyBoolean('log_preafterheater', false);
         $this->RegisterPropertyBoolean('log_other', false);
         $this->RegisterPropertyInteger('webfrontinstance_id', 0);
+        $this->RegisterPropertyInteger('tilevisuinstance_id', 0);
         $this->RegisterPropertyInteger('smtpinstance_id', 0);
         $this->RegisterPropertyInteger('notifscript_id', 0);
         $this->RegisterPropertyBoolean('notif_pushmsg_active', false);
@@ -92,43 +113,42 @@ class HELIOS extends IPSModule
         $this->RegisterPropertyBoolean('notif_sel_errors', false);
         $this->RegisterPropertyBoolean('notif_sel_warnings', false);
         $this->RegisterPropertyBoolean('notif_sel_filter', false);
+        $this->RegisterPropertyBoolean('notif_hide_deviceip', false);
         $this->RegisterPropertyBoolean('pingcheckdisabled', false);
         $this->RegisterPropertyBoolean('debug', false);
 
-        if (IPS_GetKernelVersion() >= 5.1) {
-            $this->RegisterAttributeString('language', '');
-            $this->RegisterAttributeString('MultiBuffer_DataListAll', '');
-            $this->RegisterAttributeString('MultiBuffer_KWLdataAR_combined', '');
+        $this->RegisterAttributeString('language', '');
+        $this->RegisterAttributeString('MultiBuffer_DataListAll', '');
+        $this->RegisterAttributeString('MultiBuffer_KWLdataAR_combined', '');
 
-            // Check attributes for notifications
-            $this->RegisterAttributeString('notifsentcheck_filter', '0');
-            $this->RegisterAttributeString('notifsentcheck_errors', '0');
-            $this->RegisterAttributeString('notifsentcheck_warnings', '0');
+        // Check attributes for notifications
+        $this->RegisterAttributeString('notifsentcheck_filter', '0');
+        $this->RegisterAttributeString('notifsentcheck_errors', '0');
+        $this->RegisterAttributeString('notifsentcheck_warnings', '0');
 
-            // Attributes for default values of variables
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetPartyDuration', 5);
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetPartyFanLevel', 4);
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetWhisperDuration', 5);
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetWhisperFanLevel', 1);
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationProgram', 0);
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationFanLevel', 1);
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationDateStart', time());
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationDateEnd', strtotime('+7 days'));
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationIntervalTime', 3);
-            $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationActivationPeriod', 60);
+        // Attributes for default values of variables
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetPartyDuration', 5);
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetPartyFanLevel', 4);
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetWhisperDuration', 5);
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetWhisperFanLevel', 1);
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationProgram', 0);
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationFanLevel', 1);
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationDateStart', time());
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationDateEnd', strtotime('+7 days'));
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationIntervalTime', 3);
+        $this->RegisterAttributeInteger('Attr_OperatingModePresetVacationActivationPeriod', 60);
 
-            // Check attributes if default values has been set
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetPartyDuration_DONE', false);
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetPartyFanLevel_DONE', false);
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetWhisperDuration_DONE', false);
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetWhisperFanLevel_DONE', false);
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationProgram_DONE', false);
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationFanLevel_DONE', false);
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationDateStart_DONE', false);
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationDateEnd_DONE', false);
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationIntervalTime_DONE', false);
-            $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationActivationPeriod_DONE', false);
-        }
+        // Check attributes if default values has been set
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetPartyDuration_DONE', false);
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetPartyFanLevel_DONE', false);
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetWhisperDuration_DONE', false);
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetWhisperFanLevel_DONE', false);
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationProgram_DONE', false);
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationFanLevel_DONE', false);
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationDateStart_DONE', false);
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationDateEnd_DONE', false);
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationIntervalTime_DONE', false);
+        $this->RegisterAttributeBoolean('Attr_OperatingModePresetVacationActivationPeriod_DONE', false);
 
         // Register timer
         $this->RegisterTimer('Update_BasicInfo', 0, 'HELIOS_Timer_Control($_IPS["TARGET"], "Update_BasicInfo", 2);');
@@ -141,42 +161,21 @@ class HELIOS extends IPSModule
     /**
      * Destroy (internal SDK function)
      *
-     * @return bool
+     * @return void
      */
-    public function Destroy()
+    public function Destroy(): void
     {
-        if (IPS_GetKernelRunlevel() !== KR_READY) {
-            return parent::Destroy();
-        }
-
-        $removeVarProfiles = false;
-        $ModuleInstancesAR = IPS_GetInstanceListByModuleID('{889DFBC4-09A6-4D77-9928-738E5D494362}');
-        if (is_array($ModuleInstancesAR) && !array_key_exists('0', $ModuleInstancesAR)) {
-            $removeVarProfiles = true;
-        } else {
-            if ((is_array($ModuleInstancesAR) && !array_key_exists('1', $ModuleInstancesAR)) && ($ModuleInstancesAR[0] === $this->InstanceID)) {
-                $removeVarProfiles = true;
-            }
-        }
-        if ($removeVarProfiles === true) {
-            $VarProfilesAR = array('HELIOS.Bypass', 'HELIOS.CO2VOC.ppm', 'HELIOS.Days', 'HELIOS.DefrostState', 'HELIOS.ErrorNoYes', 'HELIOS.FanLevel', 'HELIOS.FanSpeedRPM', 'HELIOS.FanLevelPercent', 'HELIOS.Filter.Months', 'HELIOS.HeatRecoveryEfficiency', 'HELIOS.Mode', 'HELIOS.ModeDuration', 'HELIOS.ModeIntervalTime', 'HELIOS.ModeActivationPeriod', 'HELIOS.OperatingModeRemainingTime', 'HELIOS.ModeVacationProgram', 'HELIOS.OperatingHours', 'HELIOS.OperatingMode', 'HELIOS.PreAfterheater.Perc.Float', 'HELIOS.PreAfterheater.Perc.Int', 'HELIOS.PreAfterheaterState', 'HELIOS.RelativeHumidity', 'HELIOS.ResetAction', 'HELIOS.StateSwitch', 'HELIOS.Temperature.Indoor', 'HELIOS.Temperature.Outdoor', 'HELIOS.VOCCO2HUMControl', 'HELIOS.WeekProgram');
-            foreach ($VarProfilesAR as $VarProfileNameDEL) {
-                @IPS_DeleteVariableProfile($VarProfileNameDEL);
-            }
-        }
-
+        // Variable profiles are not deleted: other instances or the user's own variables and scripts may still use them
         parent::Destroy();
-
-        return true;
     }
 
 
     /**
      * ApplyChanges (internal SDK function)
      *
-     * @return bool
+     * @return void
      */
-    public function ApplyChanges()
+    public function ApplyChanges(): void
     {
         // Never delete this line!
         parent::ApplyChanges();
@@ -187,8 +186,11 @@ class HELIOS extends IPSModule
         // IP-Symcon Kernel ready?
         if (IPS_GetKernelRunlevel() !== KR_READY) {
             $this->SendDebug(__FUNCTION__, 'INFO // ' . $this->Translate('Kernel is not ready! Kernel Runlevel = ') . IPS_GetKernelRunlevel(), 0);
-            return false;
+            return;
         }
+
+        // A changed configuration (e.g. corrected password) may log in again immediately
+        $this->SetBuffer('LoginBlockedUntil', '');
 
         // if all checks are passed, set status "OK"
         if ($this->ConfigCheck() === true) {
@@ -199,7 +201,7 @@ class HELIOS extends IPSModule
             // Set actual device states and information to buffer
             if ($this->BasicInit() === false) {
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0015  // ' . $this->Translate('BasicInit failed - ApplyChanges is aborted'), 0, KL_ERROR);
-                return false;
+                return;
             }
 
             // Create variable profiles and variables
@@ -229,14 +231,12 @@ class HELIOS extends IPSModule
             // Retrieve all data from easyControls
             $this->Update_Data();
 
-            return true;
+            return;
         }
 
         // Stop timers
         $this->Timer_Control('Update_BasicInfo', 0);
         $this->Timer_Control('Update_Data', 0);
-
-        return false;
     }
 
 
@@ -251,39 +251,66 @@ class HELIOS extends IPSModule
      */
     private function BasicInit($return = false)
     {
-        $DebugActive = $this->ReadPropertyBoolean('debug');
-
-        // get device language
-        $language = $this->GetBuffer('language');
-        if ($language === '') {
-            $language = $this->System_Language_Get();
-            if ($language === false) {
+        // Only one BasicInit per instance at a time: it queries all files of the device. A call that had to wait
+        // uses the result of the run that just finished instead of querying everything again
+        $semaphore = 'HELIOS_' . $this->InstanceID . '_BasicInit';
+        $waited = false;
+        if (IPS_SemaphoreEnter($semaphore, 0) === false) {
+            $waited = true;
+            if (IPS_SemaphoreEnter($semaphore, 60000) === false) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0043 // ' . $this->Translate('Another determination of the basic data is still running - processing is canceled'), 0, KL_ERROR);
                 return false;
             }
         }
 
-        // get all data and write to buffer
-        $dataAR_All = $this->Data_List_All();
-        if ($dataAR_All !== false) {
-            $dataAR_Combined = $this->Data_Combine($dataAR_All);
-            $this->SetBufferX('MultiBuffer_KWLdataAR_combined', $dataAR_Combined);
-
-            if ($DebugActive === true) {
-                $this->SendDebug(__FUNCTION__, $this->Translate('Basic-Init SUCCESSFUL'), 0, KL_NOTIFY);
+        try {
+            if ($waited === true) {
+                $dataAR_Combined = $this->GetBufferX('MultiBuffer_KWLdataAR_combined');
+                if (is_array($dataAR_Combined) && (count($dataAR_Combined) > 0)) {
+                    $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('The basic data has just been determined by a parallel call - its result is used'), 0);
+                    if ($return === true) {
+                        return $dataAR_Combined;
+                    }
+                    return true;
+                }
             }
 
-            $this->FanLevel_Range_Determine();
+            $DebugActive = $this->ReadPropertyBoolean('debug');
 
-            if ($return === true) {
-                return $dataAR_Combined;
+            // get device language
+            $language = $this->GetBuffer('language');
+            if ($language === '') {
+                $language = $this->System_Language_Get();
+                if ($language === false) {
+                    return false;
+                }
             }
 
-            return true;
+            // get all data and write to buffer
+            $dataAR_All = $this->Data_List_All();
+            if ($dataAR_All !== false) {
+                $dataAR_Combined = $this->Data_Combine($dataAR_All);
+                $this->SetBufferX('MultiBuffer_KWLdataAR_combined', $dataAR_Combined);
+
+                if ($DebugActive === true) {
+                    $this->SendDebug(__FUNCTION__, $this->Translate('Basic-Init SUCCESSFUL'), 0, KL_NOTIFY);
+                }
+
+                $this->FanLevel_Range_Determine();
+
+                if ($return === true) {
+                    return $dataAR_Combined;
+                }
+
+                return true;
+            }
+
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0008 // ' . $this->Translate('Basic-Init FAILED'), 0, KL_ERROR);
+
+            return false;
+        } finally {
+            IPS_SemaphoreLeave($semaphore);
         }
-
-        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0008 // ' . $this->Translate('Basic-Init FAILED'), 0, KL_ERROR);
-
-        return false;
     }
 
 
@@ -294,13 +321,11 @@ class HELIOS extends IPSModule
      */
     private function Buffer_FillFromAttributes()
     {
-        if (IPS_GetKernelVersion() >= 5.1) {
-            $attributeAR = array('language');
-            foreach ($attributeAR as $attribute) {
-                $value = $this->ReadAttributeString($attribute);
-                if ($value !== '') {
-                    $this->SetBuffer($attribute, $value);
-                }
+        $attributeAR = array('language');
+        foreach ($attributeAR as $attribute) {
+            $value = $this->ReadAttributeString($attribute);
+            if ($value !== '') {
+                $this->SetBuffer($attribute, $value);
             }
         }
 
@@ -318,8 +343,8 @@ class HELIOS extends IPSModule
     {
         $hex = ($dec === 0 ? '0' : '');
         while ($dec > 0) {
-            $hex = dechex($dec - floor($dec / 16) * 16) . $hex;
-            $dec = floor($dec / 16);
+            $hex = dechex($dec % 16) . $hex;
+            $dec = intdiv($dec, 16);
         }
 
         if (strlen($hex) < 6) {
@@ -350,9 +375,9 @@ class HELIOS extends IPSModule
             $this->SendDebug(__FUNCTION__, $this->Translate('The configuration is checked'), 0);
         }
 
-        // validate ip address
+        // validate ip address (IPv4 only, the device URLs are built without IPv6 brackets)
         if ($this->ReadPropertyString('deviceip') !== '') {
-            if (filter_var($this->ReadPropertyString('deviceip'), FILTER_VALIDATE_IP) === false) {
+            if (filter_var($this->ReadPropertyString('deviceip'), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
                 $this->InstanceStatus_Set_IfDifferent(201);
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Device IP is not valid'), 0, KL_ERROR);
                 return false;
@@ -370,6 +395,11 @@ class HELIOS extends IPSModule
             return false;
         }
 
+        // check table width (no error status, an invalid value is only left out of the HTML tables)
+        if ((trim($this->ReadPropertyString('html_table_width')) !== '') && ($this->HTMLTableWidth_Get() === '')) {
+            $this->SendDebug(__FUNCTION__, $this->Translate('WARNING') . ' // 0x0046 // ' . $this->Translate('Table width is not valid and is not used (allowed: auto or a number with px, %, em or rem)'), 0, KL_WARNING);
+        }
+
         // check timer interval
         $timerinterval = $this->ReadPropertyInteger('timerinterval');
         if (($timerinterval > 0) && ($timerinterval < 3)) {
@@ -379,11 +409,11 @@ class HELIOS extends IPSModule
         }
 
         // check notification settings
-        if (($this->ReadPropertyBoolean('notif_pushmsg_active') === true) && ($this->ReadPropertyInteger('webfrontinstance_id') === 0)) {
+        if (($this->ReadPropertyBoolean('notif_pushmsg_active') === true) && ($this->Instance_IsSelected('webfrontinstance_id') === false) && ($this->Instance_IsSelected('tilevisuinstance_id') === false)) {
             $this->InstanceStatus_Set_IfDifferent(207);
             return false;
         }
-        if (($this->ReadPropertyBoolean('notif_mail_active') === true) && ($this->ReadPropertyInteger('smtpinstance_id') === 0)) {
+        if (($this->ReadPropertyBoolean('notif_mail_active') === true) && ($this->Instance_IsSelected('smtpinstance_id') === false)) {
             $this->InstanceStatus_Set_IfDifferent(208);
             return false;
         }
@@ -410,6 +440,70 @@ class HELIOS extends IPSModule
 
 
     /**
+     * Connection_Failed (marks the device as not reachable for the current call; during Update_Data the run
+     * is ended here, so that the remaining queries do not each run into the ping or timeout and report an error)
+     *
+     * @return void
+     */
+    private function Connection_Failed()
+    {
+        $this->connectionFailed = true;
+        if ($this->updateDataActive === true) {
+            throw new RuntimeException('Device not reachable');
+        }
+    }
+
+
+    /**
+     * Login_Rejected (marks the login as rejected for the current call; during Update_Data the run is ended here,
+     * so that the remaining queries do not each run into a rejected request)
+     *
+     * @return void
+     */
+    private function Login_Rejected()
+    {
+        $this->loginRejected = true;
+        if ($this->updateDataActive === true) {
+            throw new RuntimeException('Login rejected');
+        }
+    }
+
+
+    /**
+     * Instance_IsSelected (the selection "none" of a SelectInstance field is stored as 1, not 0;
+     * therefore only an existing instance counts as selected)
+     *
+     * @param string $PropertyName
+     * @return bool
+     */
+    private function Instance_IsSelected(string $PropertyName): bool
+    {
+        $instanceID = $this->ReadPropertyInteger($PropertyName);
+
+        return ($instanceID > 0) && (@IPS_InstanceExists($instanceID) === true);
+    }
+
+
+    /**
+     * DeviceConfig_IsValid (checks the properties the device URL and login are built from; checked directly
+     * instead of the instance status, because ConfigCheck accesses the device before it sets the status back to OK)
+     *
+     * @param string $caller
+     * @return bool
+     */
+    private function DeviceConfig_IsValid(string $caller): bool
+    {
+        if ((filter_var($this->ReadPropertyString('deviceip'), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) || ($this->ReadPropertyString('devicepassword') === '')) {
+            $this->SendDebug($caller, $this->Translate('ERROR') . ' // 0x0045 // ' . $this->Translate('Device IP or password is not valid - no access to the device'), 0, KL_ERROR);
+            $this->Connection_Failed();
+            return false;
+        }
+
+        return true;
+    }
+
+
+    /**
      * curl_GET (retrieve data via curl from connected device)
      *
      * @param $url
@@ -419,13 +513,18 @@ class HELIOS extends IPSModule
     {
         $DebugActive = $this->ReadPropertyBoolean('debug');
 
+        if ($this->DeviceConfig_IsValid(__FUNCTION__) === false) {
+            return false;
+        }
+
         if ($this->ReadPropertyBoolean('pingcheckdisabled') === false) {
             if (@Sys_Ping($this->ReadPropertyString('deviceip'), 3000) === false) {
                 $this->InstanceStatus_Set_IfDifferent(206);
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0014 // ' . $this->Translate('Ping failed // easyControls is not accessible via the network'), 0, KL_ERROR);
+                $this->Connection_Failed();
                 return false;
             }
-            $this->InstanceStatus_Set_IfDifferent(102);
+            $this->InstanceStatus_Recover([206]);
         }
 
         $ch = curl_init($url);
@@ -435,22 +534,34 @@ class HELIOS extends IPSModule
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT_MS, CURLTIMEOUTCONNECTMS);
         curl_setopt($ch, CURLOPT_TIMEOUT_MS, CURLTIMEOUTMS);
 
-        if (!$curlData = curl_exec($ch)) {
+        // A login is only needed if the device rejects the request with HTTP status 403 (the body may be empty)
+        $curlData = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        if (($curlData === false) || ((!$curlData) && ($httpCode !== 403))) {
+            $curlErrNo = curl_errno($ch);
             $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0001 // ' . $this->Translate('Data could not be transferred to the device'), 0, KL_ERROR);
+            if ($curlErrNo !== 0) {
+                $this->Connection_Failed();
+            }
             return false;
         }
 
-        if (strpos($curlData, '403') !== false) {
+        if ($httpCode === 403) {
             if ($DebugActive === true) {
                 $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Not logged in - Login will be executed'), 0);
             }
             $LoginState = $this->Login_easyControlsGUI($ch);
 
             if ($LoginState === false) {
-                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0002 // ' . $this->Translate('Data could not be transferred to the device'), 0, KL_ERROR);
+                // A rejected login was already reported once by Login_easyControlsGUI
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0002 // ' . $this->Translate('Data could not be transferred to the device'), 0, ($this->loginRejected === true) ? 99 : KL_ERROR);
                 return false;
             }
 
+            // The login switched the handle to a POST request to the login page - restore the original GET request
+            curl_setopt($ch, CURLOPT_URL, $url);
+            curl_setopt($ch, CURLOPT_HTTPGET, true);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, array());
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
             curl_setopt($ch, CURLOPT_USERAGENT, CURLUSERAGENT);
             curl_setopt($ch, CURLOPT_FAILONERROR, true);
@@ -458,12 +569,14 @@ class HELIOS extends IPSModule
             curl_setopt($ch, CURLOPT_TIMEOUT_MS, CURLTIMEOUTMS);
 
             if (!$curlData = curl_exec($ch)) {
+                $curlErrNo = curl_errno($ch);
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0003 // ' . $this->Translate('Data could not be transferred to the device'), 0, KL_ERROR);
+                if ($curlErrNo !== 0) {
+                    $this->Connection_Failed();
+                }
                 return false;
             }
         }
-
-        curl_close($ch);
 
         if (strpos($curlData, '404') !== false) {
             if ((strpos($url, '/dl2_') !== false) || (strpos($url, '/lab2_') !== false) || (strpos($url, '/dl7_') !== false) || (strpos($url, '/dl10_') !== false) || (strpos($url, '/dl16_') !== false)) {
@@ -475,7 +588,7 @@ class HELIOS extends IPSModule
             }
         }
 
-        $result = @json_decode(@json_encode(@simplexml_load_string($curlData)), true);
+        $result = $this->XML_Decode($curlData);
         if ($result === false) {
             return trim($curlData);
         }
@@ -490,11 +603,16 @@ class HELIOS extends IPSModule
      * @param $postData
      * @param $refererURL
      * @param $xml
+     * @param $debugResponse (true for write requests: debug output of HTTP status and start of the response)
      * @return bool
      */
-    private function curl_POST($postData, $refererURL, $xml = false)
+    private function curl_POST($postData, $refererURL, $xml = false, $debugResponse = false)
     {
         $DebugActive = $this->ReadPropertyBoolean('debug');
+
+        if ($this->DeviceConfig_IsValid(__FUNCTION__) === false) {
+            return false;
+        }
 
         $host = $this->ReadPropertyString('deviceip');
 
@@ -502,10 +620,10 @@ class HELIOS extends IPSModule
             if (@Sys_Ping($host, 3000) === false) {
                 $this->InstanceStatus_Set_IfDifferent(206);
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0014 // ' . $this->Translate('Ping failed // easyControls is not accessible via the network'), 0, KL_ERROR);
-                IPS_LogMessage('easyControls--' . __FUNCTION__, $this->Translate('ERROR') . ' // 0x0014 // ' . $this->Translate('Ping failed // easyControls is not accessible via the network'));
+                $this->Connection_Failed();
                 return false;
             }
-            $this->InstanceStatus_Set_IfDifferent(102);
+            $this->InstanceStatus_Recover([206]);
         }
 
         $baseURL = 'http://' . $host;
@@ -539,19 +657,27 @@ class HELIOS extends IPSModule
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
 
-        if (!$curlData = curl_exec($ch)) {
+        // A login is only needed if the device rejects the request with HTTP status 403 (the body may be empty)
+        $curlData = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        if (($curlData === false) || ((!$curlData) && ($httpCode !== 403))) {
+            $curlErrNo = curl_errno($ch);
             $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0005 // ' . $this->Translate('Data could not be transferred to the device'), 0, KL_ERROR);
+            if ($curlErrNo !== 0) {
+                $this->Connection_Failed();
+            }
             return false;
         }
 
-        if (strpos($curlData, '403') !== false) {
+        if ($httpCode === 403) {
             if ($DebugActive === true) {
                 $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Not logged in - Login will be executed'), 0);
             }
             $LoginState = $this->Login_easyControlsGUI($ch);
 
             if ($LoginState === false) {
-                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0006 // ' . $this->Translate('Data could not be transferred to the device'), 0, KL_ERROR);
+                // A rejected login was already reported once by Login_easyControlsGUI
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0006 // ' . $this->Translate('Data could not be transferred to the device'), 0, ($this->loginRejected === true) ? 99 : KL_ERROR);
                 return false;
             }
 
@@ -568,13 +694,26 @@ class HELIOS extends IPSModule
             curl_setopt($ch, CURLOPT_CONNECTTIMEOUT_MS, CURLTIMEOUTCONNECTMS);
             curl_setopt($ch, CURLOPT_TIMEOUT_MS, CURLTIMEOUTMS);
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
 
             if (!$curlData = curl_exec($ch)) {
+                $curlErrNo = curl_errno($ch);
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0007 // ' . $this->Translate('Data could not be transferred to the device'), 0, KL_ERROR);
-                curl_close($ch);
+                if ($curlErrNo !== 0) {
+                    $this->Connection_Failed();
+                }
                 return false;
             }
+        }
+
+        // Write requests only: shows how the device answered a command (status and start of the response)
+        if ($debugResponse === true && $DebugActive === true) {
+            if (stripos($curlData, 'v00402') !== false) {
+                $responseStart = $this->Translate('Not shown, contains password field');
+            } else {
+                $responseStart = substr(trim(preg_replace('/\s+/', ' ', $curlData)), 0, 200);
+            }
+            $this->SendDebug(__FUNCTION__, 'DEBUG // HTTP = ' . curl_getinfo($ch, CURLINFO_RESPONSE_CODE) . ' // ' . $this->Translate('Length') . ' = ' . strlen($curlData) . ' // ' . $this->Translate('Response') . ' = ' . $responseStart, 0);
         }
 
         if (strpos($curlData, 'easyControls: Basic Modul SD-Card Error:4') !== false) {
@@ -588,7 +727,25 @@ class HELIOS extends IPSModule
             return true;
         }
 
-        return @json_decode(@json_encode(@simplexml_load_string($curlData)), true);
+        return $this->XML_Decode($curlData);
+    }
+
+
+    /**
+     * XML_Decode (converts the XML answer of the device into an array; if the conversion to JSON fails, NULL is returned
+     * instead of passing false to json_decode)
+     *
+     * @param $data
+     * @return mixed
+     */
+    private function XML_Decode($data)
+    {
+        $json = @json_encode(@simplexml_load_string($data));
+        if ($json === false) {
+            return NULL;
+        }
+
+        return @json_decode($json, true);
     }
 
 
@@ -637,12 +794,21 @@ class HELIOS extends IPSModule
                         $SearchIndexWerteID = @array_search((string)$LAB_ID_Value, $SearchAR_WERTE, false);
 
                         if (($SearchIndexLabID !== false) && ($SearchIndexWerteID !== false)) {
-                            $Text = (string)$RawAR[$RawIndex][$FilenameLAB]['VL'][$SearchIndexLabID];
+                            // An empty XML element is delivered as an empty array
+                            $Text = $RawAR[$RawIndex][$FilenameLAB]['VL'][$SearchIndexLabID];
+                            if ($Text === array()) {
+                                $Text = '';
+                            }
+                            $Text = (string)$Text;
                             if (substr($Text, -1) === ':') {
                                 $Text = substr($Text, 0, -1);
                             }
 
-                            $Value = (string)$RawAR[$RawIndex][$FilenameW]['VA'][$SearchIndexWerteID];
+                            $Value = $RawAR[$RawIndex][$FilenameW]['VA'][$SearchIndexWerteID];
+                            if ($Value === array()) {
+                                $Value = '';
+                            }
+                            $Value = (string)$Value;
                             if (substr($Value, -4) === '.hGP') {
                                 $Value = substr($Value, 0, -4);
                             }
@@ -677,7 +843,7 @@ class HELIOS extends IPSModule
         }
 
         $baseURL = 'http://' . $host;
-        if (strpos('&', $requestData) !== false) {
+        if (strpos($requestData, '&') !== false) {
             $requestData = str_replace('&', $lang, $requestData);
         }
 
@@ -697,7 +863,10 @@ class HELIOS extends IPSModule
     {
         $DebugActive = $this->ReadPropertyBoolean('debug');
 
-        preg_match('|.*\D(\d\d?)\D.*|', $file, $matchxmlnr);
+        $matchxmlnr = array();
+        if (is_string($file)) {
+            preg_match('|.*\D(\d\d?)\D.*|', $file, $matchxmlnr);
+        }
         if (is_array($matchxmlnr) && array_key_exists('1', $matchxmlnr)) {
             $refererURL = $this->Map_XMLnr_RefererURL((int)$matchxmlnr[1]);
 
@@ -738,6 +907,8 @@ class HELIOS extends IPSModule
         $FileAR = array('dl§_&.xml', 'lab§_&.xml', 'werte§.xml');
 
         $DataListAll_AR = array();
+        $this->connectionFailed = false;
+        $this->loginRejected = false;
         foreach ($NrAR as $Nr) {
             foreach ($FileAR as $File) {
                 $requestData = str_replace(array('§', '&'), array($Nr, $lang), $File);
@@ -750,6 +921,14 @@ class HELIOS extends IPSModule
 
                 if ($result !== false) {
                     $DataListAll_AR[$Nr][$requestData] = $result;
+                } elseif ($this->connectionFailed === true) {
+                    // Device not reachable - further requests would fail as well
+                    $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Collecting the data was aborted because the device is not reachable'), 0);
+                    break 2;
+                } elseif ($this->loginRejected === true) {
+                    // Login rejected - further requests would be rejected as well
+                    $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Collecting the data was aborted because the device rejected the login'), 0);
+                    break 2;
                 } else {
                     continue;
                 }
@@ -809,12 +988,11 @@ class HELIOS extends IPSModule
 
 
     /**
-     * DateFormat_Check (checks whether a date exists in the format required by the KWL and is generally valid)
+     * DateFormat_Determine (returns the date format set in the KWL as PHP date format, e.g. d.m.Y)
      *
-     * @param $date
-     * @return bool
+     * @return string|false
      */
-    private function DateFormat_Check($date)
+    private function DateFormat_Determine()
     {
         $dateFormatBuffer = $this->GetBuffer('DateFormat');
         if ($dateFormatBuffer !== '') {
@@ -823,9 +1001,51 @@ class HELIOS extends IPSModule
             $dateFormatNEED = $this->System_DateFormat_Get();
         }
 
-        $dateFormat = str_replace(array('dd', 'mm', 'yyyy'), array('d', 'm', 'Y'), $dateFormatNEED);
+        // Date format of the device could not be determined (error is reported by System_DateFormat_Get)
+        if ((is_string($dateFormatNEED) === false) || ($dateFormatNEED === '')) {
+            return false;
+        }
 
-        $dateOBJ = date_parse_from_format($dateFormat, $date);
+        return str_replace(array('dd', 'mm', 'yyyy'), array('d', 'm', 'Y'), $dateFormatNEED);
+    }
+
+
+    /**
+     * DateFormat_Expected (date format set in the KWL as text for error messages)
+     *
+     * @return string
+     */
+    private function DateFormat_Expected()
+    {
+        $dateFormat = $this->GetBuffer('DateFormat');
+        if ($dateFormat === '') {
+            return $this->Translate('unknown');
+        }
+
+        return $dateFormat;
+    }
+
+
+    /**
+     * DateFormat_Check (checks whether a date exists in the format required by the KWL and is generally valid)
+     *
+     * @param $date
+     * @return bool
+     */
+    private function DateFormat_Check($date)
+    {
+        $dateFormat = $this->DateFormat_Determine();
+        if ($dateFormat === false) {
+            return false;
+        }
+
+        $dateOBJ = date_parse_from_format($dateFormat, (string)$date);
+
+        // Date could not be parsed - date_parse_from_format returns false for the missing parts
+        if ((is_int($dateOBJ['month']) === false) || (is_int($dateOBJ['day']) === false) || (is_int($dateOBJ['year']) === false)) {
+            return false;
+        }
+
         return checkdate($dateOBJ['month'], $dateOBJ['day'], $dateOBJ['year']) === true;
     }
 
@@ -840,9 +1060,19 @@ class HELIOS extends IPSModule
         $optAR = $this->Map_ID_to_OPT('v00930');
 
         if ($optAR !== false) {
+            // A list with only one option is delivered as a single value instead of a list
+            if (is_array($optAR) === false) {
+                $optAR = array($optAR);
+            }
+
             $optARint = array();
             foreach ($optAR as $optEntry) {
                 $optARint[] = (int)$optEntry;
+            }
+
+            if (count($optARint) === 0) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = v00930', 0, KL_ERROR);
+                return false;
             }
 
             $FanLevelMIN = $this->System_FanLevelMin_Get();
@@ -854,7 +1084,7 @@ class HELIOS extends IPSModule
             $resultAR['max'] = max($optARint);
 
             if ($resultAR['min'] < $resultAR['max']) {
-                $this->SetBuffer('FanLevelMAX', $resultAR['max']);
+                $this->SetBuffer('FanLevelMAX', (string)$resultAR['max']);
                 return $resultAR;
             }
         }
@@ -867,7 +1097,7 @@ class HELIOS extends IPSModule
      * FeatureCheck
      *
      * @param $id
-     * @return bool
+     * @return bool|null true = feature present, false = device reports feature as not present, NULL = unknown (query failed)
      */
     private function FeatureCheck($id)
     {
@@ -882,7 +1112,16 @@ class HELIOS extends IPSModule
             $file = $this->Map_ID_to_File($id);
             $dataAR = $this->Data_Get_Werte($file);
             $result = $this->Map_ID_to_VA($dataAR, $id);
-            if (($result !== false) && ($result !== '-')) {
+
+            // Query failed - do not treat the feature as missing (existing variables must not be deleted)
+            if ($result === false) {
+                if ($this->ReadPropertyBoolean('debug') === true) {
+                    $this->SendDebug(__FUNCTION__, 'DEBUG // ID = ' . $id . ' // Feature unknown (query failed) - variable remains unchanged', 0);
+                }
+                return NULL;
+            }
+
+            if ($result !== '-') {
                 $this->SetBuffer($id, '1');
                 return true;
             }
@@ -914,8 +1153,10 @@ class HELIOS extends IPSModule
             $validTime = microtime(true) + ($milliseconds / 1000);
 
             if ($fileContent !== false) {
+                // Data first, then the timestamp: a parallel reader must not see a valid timestamp with the old data
+                $result = $this->SetBufferX($fileName . '_DATA', $fileContent);
                 $this->SetBufferX($fileName . '_TS', $validTime);
-                return $this->SetBufferX($fileName . '_DATA', $fileContent);
+                return $result;
             }
         }
 
@@ -975,7 +1216,13 @@ class HELIOS extends IPSModule
             }
         }
 
-        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0011 // ' . $function . ' // ' . $this->Translate('No data could be retrieved') . ' // ID = ' . $id . ' // dataAR = ' . $this->DataToString($dataAR), 0, KL_ERROR);
+        // Only ID (and file) in the message window - the complete data is only shown in the debug output
+        $fileInfo = '';
+        if (isset($file) && is_string($file)) {
+            $fileInfo = ' // ' . $this->Translate('File') . ' = ' . $file;
+        }
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0011 // ' . $function . ' // ' . $this->Translate('No data could be retrieved') . ' // ID = ' . $id . $fileInfo, 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, 'DEBUG // ID = ' . $id . ' // dataAR = ' . $this->DataToString($dataAR), 0);
 
         return NULL;
     }
@@ -994,7 +1241,10 @@ class HELIOS extends IPSModule
 
         $postData = $vID . '=' . $value;
         $xml = $this->Map_ID_to_File($vID);
-        preg_match('|(\d+)|', $xml, $matchXMLnr);
+        $matchXMLnr = array();
+        if (is_string($xml)) {
+            preg_match('|(\d+)|', $xml, $matchXMLnr);
+        }
         if (is_array($matchXMLnr) && !array_key_exists('1', $matchXMLnr)) {
             $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0027 // ' . $this->Translate('Passed vID could not be assigned to an XML file') . ' // vID = ' . $vID, 0, KL_ERROR);
             return false;
@@ -1005,7 +1255,7 @@ class HELIOS extends IPSModule
             $this->SendDebug(__FUNCTION__, 'DEBUG // xml = ' . $xml . ' // postData = ' . $postData . ' // refererURL = ' . $refererURL, 0);
         }
 
-        return $this->curl_POST($postData, $refererURL, $xml);
+        return $this->curl_POST($postData, $refererURL, $xml, true);
     }
 
 
@@ -1028,7 +1278,7 @@ class HELIOS extends IPSModule
             $this->SendDebug(__FUNCTION__, 'DEBUG // postData = ' . $postData . ' // refererURL = ' . $refererURL, 0);
         }
 
-        return $this->curl_POST($postData, $refererURL);
+        return $this->curl_POST($postData, $refererURL, false, true);
     }
 
 
@@ -1058,7 +1308,6 @@ class HELIOS extends IPSModule
 		{ "type": "Label", "label": "___________________________________________________________________________________________" },
 		{ "type": "Label", "label": "X days before a due filter change, set the state variable to -warning-:" },
 		{ "type": "NumberSpinner", "name": "filterremainingdayswarning", "caption": "Filter-Warning" },
-		{ "type": "NumberSpinner", "name": "filterchangeinterval", "caption": "Filter-Wechsel-Intervall (Monate)" },
 		{ "type": "Label", "label": "___________________________________________________________________________________________" },
 		{ "type": "Label", "label": "Settings for the visual display of status/error/warning/info messages:" },
 		{ "type": "ValidationTextBox", "name": "html_table_width", "caption": "Table width" },
@@ -1086,8 +1335,9 @@ class HELIOS extends IPSModule
 		{ "type": "CheckBox", "name": "log_preafterheater", "caption": "Pre-/Afterheater (actual power and heat output delivered)" },
 		{ "type": "CheckBox", "name": "log_other", "caption": "Other (Bypass, Defrost)" },
 		{ "type": "Label", "label": "___________________________________________________________________________________________" },
-        { "type": "Label", "label": "WebFront instance used to send push messages (valid IPS subscription required):" },
+        { "type": "Label", "label": "WebFront and/or tile visualization instance used to send push messages (valid IPS subscription required):" },
         { "type": "SelectInstance", "name": "webfrontinstance_id", "caption": "WebFront-Instance" },
+        { "type": "SelectInstance", "name": "tilevisuinstance_id", "caption": "Tile visualization instance" },
         { "type": "CheckBox", "name": "notif_pushmsg_active", "caption": "Push notification" },
         { "type": "Label", "label": "SMTP-Instance used to send the e-mail messages:" },
         { "type": "SelectInstance", "name": "smtpinstance_id", "caption": "SMTP-Instance" },
@@ -1100,6 +1350,7 @@ class HELIOS extends IPSModule
         { "type": "CheckBox", "name": "notif_sel_errors", "caption": "Error messages in the system" },
         { "type": "CheckBox", "name": "notif_sel_warnings", "caption": "Warning messages in the system" },
         { "type": "CheckBox", "name": "notif_sel_filter", "caption": "Filter change required" },
+        { "type": "CheckBox", "name": "notif_hide_deviceip", "caption": "Do not include the device address in the notification text" },
         { "type": "Label", "label": "___________________________________________________________________________________________" },
         { "type": "Label", "label": "Setting options for the IP-Symcon module itself:" },
 		{ "type": "CheckBox", "name": "pingcheckdisabled", "caption": "Disable ping checking when connecting" },
@@ -1136,7 +1387,7 @@ class HELIOS extends IPSModule
 		{ "code": 204, "icon": "error", "caption": "ERROR - Timer interval is not valid. Smallest valid value is 3 seconds" },
 		{ "code": 205, "icon": "error", "caption": "ERROR - Login to easyControls failed" },
 		{ "code": 206, "icon": "error", "caption": "ERROR - easyControls is not accessible via the network" },
-		{ "code": 207, "icon": "inactive", "caption": "ERROR - A WebFront instance must be selected for push messages" },
+		{ "code": 207, "icon": "inactive", "caption": "ERROR - A WebFront or tile visualization instance must be selected for push messages" },
 		{ "code": 208, "icon": "inactive", "caption": "ERROR - A email instance must be selected for email messages" },
 		{ "code": 209, "icon": "inactive", "caption": "ERROR - A script must be selected for a own script action" }
 	]
@@ -1162,6 +1413,25 @@ class HELIOS extends IPSModule
         $ParentInstanceInfoAR = IPS_GetInstance($this->InstanceID);
         if ($ParentInstanceInfoAR['InstanceStatus'] !== $Status) {
             $result = $this->SetStatus($Status);
+        }
+
+        return $result;
+    }
+
+
+    /**
+     * InstanceStatus_Recover (sets status 102/OK only if the current status is one of the given connection errors,
+     * so that configuration errors found by ConfigCheck are not overwritten by a successful device access)
+     *
+     * @param array $ErrorStatusAR
+     * @return bool
+     */
+    private function InstanceStatus_Recover(array $ErrorStatusAR): bool
+    {
+        $result = true;
+        $ParentInstanceInfoAR = IPS_GetInstance($this->InstanceID);
+        if (in_array($ParentInstanceInfoAR['InstanceStatus'], $ErrorStatusAR, true) === true) {
+            $result = $this->SetStatus(102);
         }
 
         return $result;
@@ -1214,47 +1484,84 @@ class HELIOS extends IPSModule
 
     private function Login_easyControlsGUI($ch)
     {
-        $DebugActive = $this->ReadPropertyBoolean('debug');
+        $this->loginRejected = false;
 
-        $host = $this->ReadPropertyString('deviceip');
-        $password = $this->ReadPropertyString('devicepassword');
-
-        $post_data = array();
-        $post_data['v00402'] = $password;
-        $postfields = http_build_query($post_data);
-
-        $loginReferer = 'http://' . $host . '/index.htm';
-        $targetURL = 'http://' . $host . '/info.htm';
-
-        curl_setopt($ch, CURLOPT_URL, $targetURL);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, $postfields);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, array('Content-Type: application/xml'));
-        curl_setopt($ch, CURLOPT_REFERER, $loginReferer);
-        curl_setopt($ch, CURLOPT_USERAGENT, CURLUSERAGENT);
-        curl_setopt($ch, CURLOPT_FAILONERROR, true);
-        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT_MS, CURLTIMEOUTCONNECTMS);
-        curl_setopt($ch, CURLOPT_TIMEOUT_MS, CURLTIMEOUTMS);
-        curl_setopt($ch, CURLOPT_MAXREDIRS, 10);
-
-
-        if (!$result = curl_exec($ch)) {
-            if (strpos(curl_error($ch), '403') !== false) {
-                $this->InstanceStatus_Set_IfDifferent(205);
-            }
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Login failed with error: ') . curl_error($ch), 0, KL_ERROR);
+        // Checking and setting the waiting time after a rejected login must not interleave with a parallel call,
+        // otherwise both calls would send the password
+        $semaphore = 'HELIOS_' . $this->InstanceID . '_Login';
+        if (IPS_SemaphoreEnter($semaphore, CURLTIMEOUTMS + 1000) === false) {
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0050 // ' . $this->Translate('Another login is still running - processing is canceled'), 0, KL_ERROR);
+            $this->Login_Rejected();
             return false;
         }
 
-        $this->InstanceStatus_Set_IfDifferent(102);
+        try {
+            // After a rejected login the device gets no further login attempt until the waiting time has passed
+            $blockedUntil = (int)$this->GetBuffer('LoginBlockedUntil');
+            if (time() < $blockedUntil) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0049 // ' . $this->Translate('No login attempt after a rejected login until') . ' ' . date('H:i:s', $blockedUntil), 0);
+                $this->Login_Rejected();
+                return false;
+            }
 
-        if ($DebugActive === true) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Login successfully completed'), 0);
+            $DebugActive = $this->ReadPropertyBoolean('debug');
+
+            $host = $this->ReadPropertyString('deviceip');
+            $password = $this->ReadPropertyString('devicepassword');
+
+            $post_data = array();
+            $post_data['v00402'] = $password;
+            $postfields = http_build_query($post_data);
+
+            $loginReferer = 'http://' . $host . '/index.htm';
+            $targetURL = 'http://' . $host . '/info.htm';
+
+            curl_setopt($ch, CURLOPT_URL, $targetURL);
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $postfields);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, array('Content-Type: application/xml'));
+            curl_setopt($ch, CURLOPT_REFERER, $loginReferer);
+            curl_setopt($ch, CURLOPT_USERAGENT, CURLUSERAGENT);
+            curl_setopt($ch, CURLOPT_FAILONERROR, true);
+            // No redirects: the device answers a correct login directly with HTTP 200, and a redirect must not carry the password to another target
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT_MS, CURLTIMEOUTCONNECTMS);
+            curl_setopt($ch, CURLOPT_TIMEOUT_MS, CURLTIMEOUTMS);
+
+
+            // Only the HTTP status is shown, never the response body or the POST data (password)
+            $result = curl_exec($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+            $loginInfo = 'HTTP = ' . $httpCode;
+
+            if ((!$result) || ($httpCode !== 200)) {
+                if ($httpCode === 403) {
+                    $blockedUntil = time() + LOGINRETRYDELAYSEC;
+                    $this->SetBuffer('LoginBlockedUntil', (string)$blockedUntil);
+
+                    // Reported in the message window only when the status changes, not on every rejected run
+                    $statusChanged = (IPS_GetInstance($this->InstanceID)['InstanceStatus'] !== 205);
+                    $this->InstanceStatus_Set_IfDifferent(205);
+                    $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0048 // ' . $this->Translate('The device rejected the login (wrong password?) - next login attempt at the earliest at') . ' ' . date('H:i:s', $blockedUntil) . ' // ' . $loginInfo, 0, ($statusChanged === true) ? KL_ERROR : 99);
+                    $this->Login_Rejected();
+                    return false;
+                }
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Login failed with error: ') . curl_error($ch) . ' // ' . $loginInfo, 0, KL_ERROR);
+                return false;
+            }
+
+            $this->SetBuffer('LoginBlockedUntil', '');
+            $this->InstanceStatus_Recover([205, 206]);
+
+            if ($DebugActive === true) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Login successfully completed') . ' // ' . $loginInfo, 0);
+            }
+
+            return $ch;
+        } finally {
+            IPS_SemaphoreLeave($semaphore);
         }
-
-        return $ch;
     }
 
 
@@ -1380,7 +1687,8 @@ class HELIOS extends IPSModule
             return $dataAR['File'];
         }
 
-        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id . ' // Array = ' . $this->DataToString($dataAR), 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id, 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, 'DEBUG // ID = ' . $id . ' // Array = ' . $this->DataToString($dataAR), 0);
 
         return false;
     }
@@ -1419,7 +1727,8 @@ class HELIOS extends IPSModule
             }
         }
 
-        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id . ' // Array = ' . $this->DataToString($dataAR), 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id, 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, 'DEBUG // ID = ' . $id . ' // Array = ' . $this->DataToString($dataAR), 0);
 
         return false;
     }
@@ -1430,7 +1739,7 @@ class HELIOS extends IPSModule
         $DebugActive = $this->ReadPropertyBoolean('debug');
 
         $dataAR = $this->GetBufferX('MultiBuffer_KWLdataAR_combined');
-        if (@count($dataAR) > 0) {
+        if (is_array($dataAR) && (count($dataAR) > 0)) {
             $keyFound = @array_search($id, array_column($dataAR, 'ID'), true);
             if ($keyFound !== false) {
                 if (is_array($dataAR[$keyFound]) && array_key_exists('Text', $dataAR[$keyFound])) {
@@ -1454,7 +1763,7 @@ class HELIOS extends IPSModule
 
             $dataAR = $this->GetBufferX('MultiBuffer_KWLdataAR_combined');
 
-            if (@count($dataAR) > 0) {
+            if (is_array($dataAR) && (count($dataAR) > 0)) {
                 $keyFound = @array_search($id, array_column($dataAR, 'ID'), true);
                 if ($keyFound !== false) {
                     if (is_array($dataAR[$keyFound]) && array_key_exists('Text', $dataAR[$keyFound])) {
@@ -1476,7 +1785,8 @@ class HELIOS extends IPSModule
             }
         }
 
-        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id . ' // Array = ' . $this->DataToString($dataAR), 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id, 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, 'DEBUG // ID = ' . $id . ' // Array = ' . $this->DataToString($dataAR), 0);
 
         return false;
     }
@@ -1486,21 +1796,38 @@ class HELIOS extends IPSModule
     {
         $DebugActive = $this->ReadPropertyBoolean('debug');
 
-        if (is_array($array) && array_key_exists('ID', $array)) {
-            $keyFound = @array_search($id, $array['ID'], true);
+        if (is_array($array) && array_key_exists('ID', $array) && array_key_exists('VA', $array)) {
+            // A file with only one entry delivers ID and VA as single values instead of lists
+            if (is_array($array['ID'])) {
+                $idAR = $array['ID'];
+                $vaAR = $array['VA'];
+            } else {
+                $idAR = array($array['ID']);
+                $vaAR = array($array['VA']);
+            }
 
-            if ($keyFound !== false) {
-                if (is_array($array) && array_key_exists('VA', $array)) {
+            $keyFound = array_search($id, $idAR, true);
+
+            if (($keyFound !== false) && is_array($vaAR) && array_key_exists($keyFound, $vaAR)) {
+                $value = $vaAR[$keyFound];
+
+                // An empty XML element is delivered as an empty array
+                if ($value === array()) {
+                    $value = '';
+                }
+
+                if (is_array($value) === false) {
                     if ($DebugActive === true) {
-                        $this->SendDebug(__FUNCTION__, 'ID = ' . $id . ' // VA = ' . $array['VA'][$keyFound], 0);
+                        $this->SendDebug(__FUNCTION__, 'ID = ' . $id . ' // VA = ' . $value, 0);
                     }
 
-                    return $array['VA'][$keyFound];
+                    return $value;
                 }
             }
         }
 
-        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id . ' // Array = ' . $this->DataToString($array), 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id, 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, 'DEBUG // ID = ' . $id . ' // Array = ' . $this->DataToString($array), 0);
 
         return false;
     }
@@ -1511,7 +1838,7 @@ class HELIOS extends IPSModule
         $DebugActive = $this->ReadPropertyBoolean('debug');
 
         $AllDataAR = $this->AllData_Get(false);
-        if (@count($AllDataAR) > 0) {
+        if (is_array($AllDataAR) && (count($AllDataAR) > 0)) {
             $fileName = $this->Map_ID_to_File($id);
             foreach ($AllDataAR as $index => $AllDataARentry) {
                 if (is_array($AllDataARentry) && array_key_exists($fileName, $AllDataARentry)) {
@@ -1529,7 +1856,8 @@ class HELIOS extends IPSModule
             }
         }
 
-        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id . ' // Array = ' . $this->DataToString($AllDataAR), 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Mapping failed') . ' // ID = ' . $id, 0, KL_ERROR);
+        $this->SendDebug(__FUNCTION__, 'DEBUG // ID = ' . $id . ' // Array = ' . $this->DataToString($AllDataAR), 0);
 
         return false;
     }
@@ -1593,7 +1921,7 @@ class HELIOS extends IPSModule
             $result = true;
         } else {
             $MediaID = @$this->GetIDForIdent('Device_Image');
-            if (@IPS_MediaExists($MediaID) === true) {
+            if (($MediaID > 0) && (@IPS_MediaExists($MediaID) === true)) {
                 $result = @IPS_DeleteMedia($MediaID, true);
             }
         }
@@ -1602,7 +1930,7 @@ class HELIOS extends IPSModule
     }
 
 
-    public function MessageSink($TimeStamp, $SenderID, $Message, $Data)
+    public function MessageSink($TimeStamp, $SenderID, $Message, $Data): void
     {
         $DebugActive = $this->ReadPropertyBoolean('debug');
 
@@ -1617,8 +1945,22 @@ class HELIOS extends IPSModule
                 $this->WeekProgram_Set(5);
             }
         }
+    }
 
-        return true;
+
+    /**
+     * HTMLTableWidth_Get (returns the configured table width if it is a valid CSS width, otherwise an empty string)
+     *
+     * @return string
+     */
+    private function HTMLTableWidth_Get(): string
+    {
+        $width = trim($this->ReadPropertyString('html_table_width'));
+        if (preg_match('/^(auto|\d+(\.\d+)?(px|%|em|rem))$/i', $width) === 1) {
+            return $width;
+        }
+
+        return '';
     }
 
 
@@ -1635,10 +1977,13 @@ class HELIOS extends IPSModule
 
         if (($content === true) && (@count($dataAR) > 0)) {
 
-            $html_table_width = $this->ReadPropertyString('html_table_width');
+            $html_table_width = $this->HTMLTableWidth_Get();
             $color_background_dec = $this->ReadPropertyInteger('html_color_background');
-            $color_title = substr('000000' . dechex($this->ReadPropertyInteger('html_color_title')), -6);
-            $color_text = substr('000000' . dechex($this->ReadPropertyInteger('html_color_text')), -6);
+            $color_title_dec = $this->ReadPropertyInteger('html_color_title');
+            $color_text_dec = $this->ReadPropertyInteger('html_color_text');
+            // a negative value (transparent) sets no color, so that the text color of the design is inherited
+            $color_title_css = ($color_title_dec >= 0) ? 'color:#' . substr('000000' . dechex($color_title_dec), -6) . ';' : '';
+            $color_text_css = ($color_text_dec >= 0) ? 'color:#' . substr('000000' . dechex($color_text_dec), -6) . ';' : '';
             $fontsize_title = $this->ReadPropertyInteger('html_fontsize_title');
             $fontsize_text = $this->ReadPropertyInteger('html_fontsize_text');
 
@@ -1651,8 +1996,8 @@ class HELIOS extends IPSModule
                 $color_background_rgbAR = array(0, 0, 0, 0);
             }
             $HTML_CSS_Style .= '.helios {border-collapse:collapse;border-style:solid;border-width:1px;background-color: rgba(' . $color_background_rgbAR[0] . ',' . $color_background_rgbAR[1] . ',' . $color_background_rgbAR[2] . ', ' . $color_background_rgbAR[3] . ');}
-            .helios .th-title' . $this->InstanceID . '{font-family:Arial, sans-serif;font-size:' . $fontsize_title . 'px;font-weight:bold;padding:5px;text-align:center;color:#' . $color_title . ';border-collapse:collapse;border-style:solid;border-width:1px;}
-            .helios .td-text' . $this->InstanceID . '{font-family:Arial, sans-serif;font-size:' . $fontsize_text . 'px;font-weight:normal;padding:5px;text-align:center;color:#' . $color_text . ';border-collapse:collapse;border-style:solid;border-width:1px;}
+            .helios .th-title' . $this->InstanceID . '{font-family:Arial, sans-serif;font-size:' . $fontsize_title . 'px;font-weight:bold;padding:5px;text-align:center;' . $color_title_css . 'border-collapse:collapse;border-style:solid;border-width:1px;}
+            .helios .td-text' . $this->InstanceID . '{font-family:Arial, sans-serif;font-size:' . $fontsize_text . 'px;font-weight:normal;padding:5px;text-align:center;' . $color_text_css . 'border-collapse:collapse;border-style:solid;border-width:1px;}
             </style>';
 
             $HTML = '<html>' . $HTML_CSS_Style;
@@ -1684,52 +2029,91 @@ class HELIOS extends IPSModule
      * Notification (generates the message and sends it via the selected channel/s)
      *
      * @param $topic
+     * @param $test
      * @return bool
      */
-    private function Notification($topic)
+    private function Notification($topic, $test = false)
     {
-        $notificationStatus = $this->Notification_Helper($topic);
-        if (($notificationStatus === 1) || ($notificationStatus === 9)) {
-            return false;
+        if ($test === true) {
+            // A test must neither depend on nor set the "already sent" lock of a real notification
+            if ($this->ReadPropertyBoolean('notif_sel_' . $topic) === false) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('Test notification not sent') . ' // ' . $this->Translate('Topic not selected') . ' - ' . $topic, 0);
+                return false;
+            }
+            if (($this->ReadPropertyBoolean('notif_pushmsg_active') === false) && ($this->ReadPropertyBoolean('notif_mail_active') === false) && ($this->ReadPropertyBoolean('notif_script_active') === false)) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('Test notification not sent') . ' // ' . $this->Translate('No notification channel active'), 0);
+                return false;
+            }
+        } else {
+            $notificationStatus = $this->Notification_Helper($topic);
+            if (($notificationStatus === 1) || ($notificationStatus === 9)) {
+                return false;
+            }
         }
 
         $host = $this->ReadPropertyString('deviceip');
         $type = $this->System_Type_Get();
 
+        $deviceInfo = ' // ';
+        if ($this->ReadPropertyBoolean('notif_hide_deviceip') === false) {
+            $deviceInfo .= $this->Translate('Device address') . ' = ' . $host . ' // ';
+        }
+        $deviceInfo .= $this->Translate('Device type') . ' = ' . $type;
+
         $notificationTitle = 'Helios easyControls // ';
         if ($topic === 'filter') {
             $notificationTitle .= 'Filter';
             $notificationText = $this->Translate('Filter change required') . ' // ' . $this->Translate('Days remaining') . ' = ' . $this->Filter_RemainingDays_Get();
-            $notificationText .= ' // ' . $this->Translate('Device address') . ' = ' . $host . ' // ' . $this->Translate('Device type') . ' = ' . $type;
+            $notificationText .= $deviceInfo;
         } elseif ($topic === 'errors') {
             $notificationTitle .= $this->Translate('ERROR');
             $notificationText = $this->Translate('Number of error messages in the system') . ' = ' . $this->System_Messages_ErrorCount_Get();
-            $notificationText .= ' // ' . $this->Translate('Device address') . ' = ' . $host . ' // ' . $this->Translate('Device type') . ' = ' . $type;
+            $notificationText .= $deviceInfo;
         } elseif ($topic === 'warnings') {
             $notificationTitle .= $this->Translate('WARNING');
             $notificationText = $this->Translate('Number of warning messages in the system') . ' = ' . $this->System_Messages_WarningCount_Get();
-            $notificationText .= ' // ' . $this->Translate('Device address') . ' = ' . $host . ' // ' . $this->Translate('Device type') . ' = ' . $type;
+            $notificationText .= $deviceInfo;
         } else {
             $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('Unknown topic') . ' - ' . $topic, 0, KL_ERROR);
             return false;
         }
 
+        if ($test === true) {
+            $notificationTitle = 'Helios easyControls // TEST';
+        }
 
-        // Push message
+        // Push message (WebFront and/or tile visualization)
         if ($this->ReadPropertyBoolean('notif_pushmsg_active') === true) {
             $webFrontInstanceID = $this->ReadPropertyInteger('webfrontinstance_id');
-            if (($webFrontInstanceID > 0) && (@IPS_InstanceExists($webFrontInstanceID) === true)) {
-                if (strlen($notificationText) <= 256) {
+            $tileVisuInstanceID = $this->ReadPropertyInteger('tilevisuinstance_id');
+            $tileVisuSelected = $this->Instance_IsSelected('tilevisuinstance_id');
+            if ($this->Instance_IsSelected('webfrontinstance_id') === true) {
+                // WFC_PushNotification limits the text to 256 characters
+                if (mb_strlen($notificationText, 'UTF-8') <= 256) {
                     WFC_PushNotification($webFrontInstanceID, $notificationTitle, $notificationText, '', 0);
                 } else {
-                    $notificationTextSPLIT = str_split($notificationText, 256);
+                    $notificationTextSPLIT = mb_str_split($notificationText, 256, 'UTF-8');
                     foreach ($notificationTextSPLIT as $notificationTextSplitPart) {
                         WFC_PushNotification($webFrontInstanceID, $notificationTitle, $notificationTextSplitPart, '', 0);
                         IPS_Sleep(250);
                     }
                 }
-            } else {
+            } elseif ($tileVisuSelected === false) {
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // ' . $this->Translate('WebFront instance ID is invalid or WebFront instance does not exist'), 0, KL_ERROR);
+            }
+
+            if ($tileVisuSelected === true) {
+                // VISU_PostNotification limits the text to 256 characters
+                $notificationTextPartsAR = mb_str_split($notificationText, 256, 'UTF-8');
+                foreach ($notificationTextPartsAR as $notificationTextPart) {
+                    if (@VISU_PostNotification($tileVisuInstanceID, $notificationTitle, $notificationTextPart, 'Info', 0) === false) {
+                        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0047 // ' . $this->Translate('Push notification via tile visualization could not be sent'), 0, KL_ERROR);
+                        break;
+                    }
+                    if (count($notificationTextPartsAR) > 1) {
+                        IPS_Sleep(250);
+                    }
+                }
             }
         }
 
@@ -1768,45 +2152,48 @@ class HELIOS extends IPSModule
      *
      * @param $topic
      * @param $reset
-     * @return integer|true
+     * @return integer|bool
      */
     private function Notification_Helper($topic, $reset = false)
     {
-        // Reset notification status?!
-        if ($reset === true) {
-            if (IPS_GetKernelVersion() >= 5.1) {
-                $this->WriteAttributeString('notifsentcheck_' . $topic, '0');
-            } else {
-                $this->SetBuffer('notifsentcheck_' . $topic, '0');
+        // Reading, checking and setting the "already sent" lock must not interleave with a parallel call,
+        // otherwise both calls see '0' and the notification is sent twice
+        $semaphore = 'HELIOS_' . $this->InstanceID . '_Notification';
+        if (IPS_SemaphoreEnter($semaphore, 5000) === false) {
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0042 // ' . $this->Translate('The notification status could not be locked - processing is canceled') . ' // ' . $this->Translate('Topic') . ' = ' . $topic, 0, KL_ERROR);
+            if ($reset === true) {
+                return false;
             }
-            return true;
-        }
-
-        // Topic not selected in module instance?
-        if ($this->ReadPropertyBoolean('notif_sel_' . $topic) === false) {
-            return 9;
-        }
-
-        // Notification already sent?
-        if (IPS_GetKernelVersion() >= 5.1) {
-            $check = $this->ReadAttributeString('notifsentcheck_' . $topic);
-        } else {
-            $check = $this->GetBuffer('notifsentcheck_' . $topic);
-        }
-
-        // Notification has already been sent
-        if ($check === '1') {
             return 1;
         }
 
-        // Notification has not yet been sent!
-        if (IPS_GetKernelVersion() >= 5.1) {
-            $this->WriteAttributeString('notifsentcheck_' . $topic, '1');
-        } else {
-            $this->SetBuffer('notifsentcheck_' . $topic, '1');
-        }
+        try {
+            // Reset notification status?!
+            if ($reset === true) {
+                $this->WriteAttributeString('notifsentcheck_' . $topic, '0');
+                return true;
+            }
 
-        return 0;
+            // Topic not selected in module instance?
+            if ($this->ReadPropertyBoolean('notif_sel_' . $topic) === false) {
+                return 9;
+            }
+
+            // Notification already sent?
+            $check = $this->ReadAttributeString('notifsentcheck_' . $topic);
+
+            // Notification has already been sent
+            if ($check === '1') {
+                return 1;
+            }
+
+            // Notification has not yet been sent!
+            $this->WriteAttributeString('notifsentcheck_' . $topic, '1');
+
+            return 0;
+        } finally {
+            IPS_SemaphoreLeave($semaphore);
+        }
     }
 
 
@@ -1817,7 +2204,7 @@ class HELIOS extends IPSModule
      */
     public function Notification_Test()
     {
-        $this->Notification('errors');
+        $this->Notification('errors', true);
         return true;
     }
 
@@ -1834,8 +2221,14 @@ class HELIOS extends IPSModule
             $vacation_fanlevel = $this->GetValue('OperatingModePresetVacationFanLevel');
             $vacation_dateStartX = $this->GetValue('OperatingModePresetVacationDateStart');
             $vacation_dateEndX = $this->GetValue('OperatingModePresetVacationDateEnd');
-            $vacation_dateStart = date('d', $vacation_dateStartX) . '.' . date('m', $vacation_dateStartX) . '.' . date('Y', $vacation_dateStartX);
-            $vacation_dateEnd = date('d', $vacation_dateEndX) . '.' . date('m', $vacation_dateEndX) . '.' . date('Y', $vacation_dateEndX);
+            // The device expects the dates in the date format set in the KWL
+            $dateFormat = $this->DateFormat_Determine();
+            if ($dateFormat === false) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0040 // ' . $this->Translate('The date format of the device could not be determined - processing is canceled'), 0, KL_ERROR);
+                return;
+            }
+            $vacation_dateStart = date($dateFormat, $vacation_dateStartX);
+            $vacation_dateEnd = date($dateFormat, $vacation_dateEndX);
             $vacation_intervalTime = $this->GetValue('OperatingModePresetVacationIntervalTime'); // is only needed if "Interval" is selected - but pass always
             $vacation_activationPeriod = $this->GetValue('OperatingModePresetVacationActivationPeriod'); // is only needed if "Interval" is selected - but pass always
 
@@ -1882,12 +2275,12 @@ class HELIOS extends IPSModule
             $varID = @$this->GetIDForIdent('OperatingModeRemainingTime');
             if (($modeRemainingTime === 0) || ($modeRemainingTime === false)) {
                 $this->SetValue_IfDifferent('OperatingModeRemainingTime', 0);
-                if (IPS_VariableExists($varID) === true) {
+                if (is_int($varID) && ($varID > 0) && (IPS_VariableExists($varID) === true)) {
                     IPS_SetHidden($varID, true);
                 }
             } else {
                 $this->SetValue_IfDifferent('OperatingModeRemainingTime', $modeRemainingTime);
-                if (IPS_VariableExists($varID) === true) {
+                if (is_int($varID) && ($varID > 0) && (IPS_VariableExists($varID) === true)) {
                     IPS_SetHidden($varID, false);
                 }
             }
@@ -1897,7 +2290,7 @@ class HELIOS extends IPSModule
     }
 
 
-    public function RequestAction($Ident, $value)
+    public function RequestAction($Ident, $value): void
     {
         $DebugActive = $this->ReadPropertyBoolean('debug');
 
@@ -1907,34 +2300,35 @@ class HELIOS extends IPSModule
 
         $this->SetValue_IfDifferent($Ident, $value);
 
+        // The value is converted explicitly per ident: from the visualization it already has the type of the variable,
+        // from scripts (e.g. RequestAction($id, "3")) it may be a string
         switch ($Ident) {
             case 'ErrorMsgsReset':
                 $this->System_Messages_Reset();
-                IPS_Sleep(3000);
                 $this->SetValue_IfDifferent($Ident, false);
                 break;
 
             case 'FanLevel':
-                $this->FanLevel_Set($value);
+                $this->FanLevel_Set((int)$value);
                 break;
 
             case 'FilterReset':
                 $this->Filter_Reset();
-                IPS_Sleep(3000);
                 $this->SetValue_IfDifferent($Ident, false);
                 break;
 
             case 'FilterChangeInterval':
-                $this->Filter_ChangeInterval_Set($value);
+                $this->Filter_ChangeInterval_Set((int)$value);
                 break;
 
             case 'HumidityControlInternal':
-                $this->HumidityControl_Internal_Set($value);
+                $this->HumidityControl_Internal_Set((bool)$value);
                 break;
 
             case 'OperatingMode':
+                $value = (int)$value;
                 if (($value === 0) || ($value === 1)) {
-                    $this->OperatingMode_Set($value);
+                    $this->OperatingMode_Set((string)$value);
                 } elseif ($value === 2) {
                     $this->OperatingMode_Party_SetWithPresets();
                 } elseif ($value === 3) {
@@ -1945,45 +2339,43 @@ class HELIOS extends IPSModule
                 break;
 
             case 'SettingAUTOatMidnight':
-                $this->System_AUTOatMidnight_Set($value);
+                $this->System_AUTOatMidnight_Set((bool)$value);
                 break;
 
             case 'SettingCloudSync':
-                $this->System_CloudSync_Set($value);
+                $this->System_CloudSync_Set((bool)$value);
                 break;
 
             case 'SettingModbus':
-                $this->System_Modbus_Set($value);
+                $this->System_Modbus_Set((bool)$value);
                 break;
 
             case 'SettingSensorControlSleepMode':
-                $timeFROM = $this->TimeConvert_Seconds_to_HoursMinutes($this->GetValue('SettingSensorControlSleepModeFrom'));
-                $timeTO = $this->TimeConvert_Seconds_to_HoursMinutes($this->GetValue('SettingSensorControlSleepModeTo'));
-                $this->System_SensorControlSleepMode_Set($value, $timeFROM, $timeTO);
+                $timeFROM = $this->TimeConvert_Seconds_to_HoursMinutes((int)$this->GetValue('SettingSensorControlSleepModeFrom'));
+                $timeTO = $this->TimeConvert_Seconds_to_HoursMinutes((int)$this->GetValue('SettingSensorControlSleepModeTo'));
+                $this->System_SensorControlSleepMode_Set((bool)$value, $timeFROM, $timeTO);
                 break;
 
             case 'SettingSensorControlSleepModeFrom':
-                $this->System_SensorControlSleepModeFROM_Set($this->TimeConvert_Seconds_to_HoursMinutes($value));
+                $this->System_SensorControlSleepModeFROM_Set($this->TimeConvert_Seconds_to_HoursMinutes((int)$value));
                 break;
 
             case 'SettingSensorControlSleepModeTo':
-                $this->System_SensorControlSleepModeTO_Set($this->TimeConvert_Seconds_to_HoursMinutes($value));
+                $this->System_SensorControlSleepModeTO_Set($this->TimeConvert_Seconds_to_HoursMinutes((int)$value));
                 break;
 
             case 'SettingSoftwareUpdateAutomatic':
-                $this->System_SoftwareUpdateAutomatic_Set($value);
+                $this->System_SoftwareUpdateAutomatic_Set((bool)$value);
                 break;
 
             case 'WeekProgram':
-                $this->WeekProgram_Set($value);
+                $this->WeekProgram_Set((int)$value);
                 break;
 
             default:
                 // no extra action - only change value of variable
                 break;
         }
-
-        return true;
     }
 
 
@@ -1997,6 +2389,14 @@ class HELIOS extends IPSModule
     private function Search_DataAR($search, $searchindex)
     {
         $array = $this->GetBufferX('MultiBuffer_KWLdataAR_combined');
+
+        // Cache is empty (e.g. new instance before the first successful BasicInit)
+        if (is_array($array) === false) {
+            if ($this->ReadPropertyBoolean('debug') === true) {
+                $this->SendDebug(__FUNCTION__, 'DEBUG // MultiBuffer_KWLdataAR_combined = EMPTY // search = ' . $search, 0);
+            }
+            return false;
+        }
 
         $keyFound = @array_search($search, array_column($array, $searchindex), true);
 
@@ -2017,6 +2417,45 @@ class HELIOS extends IPSModule
     private function TimeConvert_Seconds_to_HoursMinutes($seconds)
     {
         return date('H:i', $seconds);
+    }
+
+
+    /**
+     * WriteLock_Enter (fan level and operating mode commands consist of several write steps on the device;
+     * the lock keeps concurrent commands of the same instance from interleaving; nested calls of the
+     * public write functions within the same call only increase the nesting depth)
+     *
+     * @param $function
+     * @return bool
+     */
+    private function WriteLock_Enter($function)
+    {
+        if ($this->writeLockDepth > 0) {
+            $this->writeLockDepth++;
+            return true;
+        }
+
+        if (IPS_SemaphoreEnter('HELIOS_' . $this->InstanceID . '_Write', 30000) === false) {
+            $this->SendDebug($function, $this->Translate('ERROR') . ' // 0x0041 // ' . $this->Translate('Another fan level or operating mode command is still running - processing is canceled'), 0, KL_ERROR);
+            return false;
+        }
+
+        $this->writeLockDepth = 1;
+        return true;
+    }
+
+
+    /**
+     * WriteLock_Leave (counterpart to WriteLock_Enter)
+     *
+     * @return void
+     */
+    private function WriteLock_Leave()
+    {
+        $this->writeLockDepth--;
+        if ($this->writeLockDepth === 0) {
+            IPS_SemaphoreLeave('HELIOS_' . $this->InstanceID . '_Write');
+        }
     }
 
 
@@ -2044,9 +2483,10 @@ class HELIOS extends IPSModule
                 } elseif ($TimerName === 'Update_Data') {
                     $IntervalSeconds = $this->ReadPropertyInteger('timerinterval');
                 } elseif ($TimerName === 'FanLevel_Period') {
-                    $IntervalSeconds = $this->GetBuffer('FanLevel_Period_Seconds');
+                    $IntervalSeconds = (int)$this->GetBuffer('FanLevel_Period_Seconds');
                 } elseif ($TimerName === 'GetAfterSet') {
                     $IntervalSeconds = 3;
+                    $this->SetBuffer('GetAfterSet_Stage', '0');
                 }
 
                 if ($IntervalSeconds === 0) {
@@ -2061,6 +2501,8 @@ class HELIOS extends IPSModule
         } elseif ($option === 2) {
             if ($TimerName === 'Update_BasicInfo') {
                 $this->BasicInit();
+                // Recalculate the interval so that the timer runs daily at the same time again
+                $this->Timer_Control('Update_BasicInfo', 1);
                 $result = true;
             } elseif ($TimerName === 'Update_Data') {
                 $this->Update_Data();
@@ -2070,20 +2512,21 @@ class HELIOS extends IPSModule
                 $this->Timer_Control('FanLevel_Period', 0);
                 $result = true;
             } elseif ($TimerName === 'GetAfterSet') {
+                // Read the fan speeds several times while the fans adjust (3, 7, 12 and 17 seconds after the command)
+                // in stages of the same timer instead of waiting with IPS_Sleep
                 $this->Timer_Control('GetAfterSet', 0);
-                $this->FanLevel_Get();
-                $this->FanLevel_Percent_Get();
+                $stage = (int)$this->GetBuffer('GetAfterSet_Stage');
+                if ($stage === 0) {
+                    $this->FanLevel_Get();
+                    $this->FanLevel_Percent_Get();
+                }
                 $this->FanSpeed_ExhaustAir_Get();
                 $this->FanSpeed_SupplyAir_Get();
-                IPS_Sleep(4000);
-                $this->FanSpeed_ExhaustAir_Get();
-                $this->FanSpeed_SupplyAir_Get();
-                IPS_Sleep(5000);
-                $this->FanSpeed_ExhaustAir_Get();
-                $this->FanSpeed_SupplyAir_Get();
-                IPS_Sleep(5000);
-                $this->FanSpeed_ExhaustAir_Get();
-                $this->FanSpeed_SupplyAir_Get();
+                $nextIntervalsAR = array(4, 5, 5);
+                if (array_key_exists($stage, $nextIntervalsAR)) {
+                    $this->SetBuffer('GetAfterSet_Stage', (string)($stage + 1));
+                    $this->SetTimerInterval('GetAfterSet', $nextIntervalsAR[$stage] * 1000);
+                }
                 $result = true;
             } else {
                 $this->SendDebug(__FUNCTION__, $this->Translate('ERROR // Unknown timer') . ' // Name = ' . $TimerName, 0, KL_ERROR);
@@ -2139,14 +2582,16 @@ class HELIOS extends IPSModule
 
         // variables for display information/states
         if ($this->ReadPropertyBoolean('show_devicecomponentinformation') === true) {
-            if ($this->Preheater_Status_Get() === true) {
+            $featureState = $this->Preheater_Status_Get();
+            if ($featureState === true) {
                 $this->Variable_Register('OperatingHoursPreheater', $this->Translate('Operating hours') . ' - ' . $this->Translate('Preheater'), 'HELIOS.OperatingHours', '', 1, false);
-            } else {
+            } elseif ($featureState === false) {
                 $this->Variable_Unregister('OperatingHoursPreheater');
             }
-            if ($this->Afterheater_Status_Get() === true) {
+            $featureState = $this->Afterheater_Status_Get();
+            if ($featureState === true) {
                 $this->Variable_Register('OperatingHoursAfterheater', $this->Translate('Operating hours') . ' - ' . $this->Translate('Afterheater'), 'HELIOS.OperatingHours', '', 1, false);
-            } else {
+            } elseif ($featureState === false) {
                 $this->Variable_Unregister('OperatingHoursAfterheater');
             }
             $this->Variable_Register('OperatingHoursExtractAirFan', $this->Translate('Operating hours') . ' - ' . $this->Translate('Extract fan'), 'HELIOS.OperatingHours', '', 1, false);
@@ -2219,10 +2664,11 @@ class HELIOS extends IPSModule
             $this->Variable_Unregister('SettingModbus');
             $this->Variable_Unregister('SettingSoftwareUpdateAutomatic');
         }
-        if ($this->FunctionHelperGET('v02152', __FUNCTION__) === '1') {
+        $featureState = $this->FunctionHelperGET('v02152', __FUNCTION__);
+        if ($featureState === '1') {
             $this->Variable_Register('HumidityControlInternal', $this->Translate('Humidity-Control (internal)'), 'HELIOS.HumidityControlInternal', '', 0, true);
             $this->Variable_Register('HumidityControlInternalExhaustAir', $this->Translate('Humidity-Control (internal - exhaust air)'), 'HELIOS.Intensity0100', '', 1, false);
-        } else {
+        } elseif ($featureState !== NULL) {
             $this->Variable_Unregister('HumidityControlInternal');
             $this->Variable_Unregister('HumidityControlInternalExhaustAir');
         }
@@ -2254,39 +2700,46 @@ class HELIOS extends IPSModule
         $this->Variable_Register('WeekProgram', $this->Translate('Week program'), 'HELIOS.WeekProgram', '', 1, true);
 
         // variables for temperature sensors
-        if ($this->FeatureCheck('v00104') === true) {
+        $featureState = $this->FeatureCheck('v00104');
+        if ($featureState === true) {
             $this->Variable_Register('TemperatureOutdoorAir', $this->Translate('Temperature (Outdoor air)'), 'HELIOS.Temperature.Outdoor', '', 2, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('TemperatureOutdoorAir');
         }
-        if ($this->FeatureCheck('v00105') === true) {
+        $featureState = $this->FeatureCheck('v00105');
+        if ($featureState === true) {
             $this->Variable_Register('TemperatureSupplyAir', $this->Translate('Temperature (Supply air)'), 'HELIOS.Temperature.Indoor', '', 2, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('TemperatureSupplyAir');
         }
-        if ($this->FeatureCheck('v00107') === true) {
+        $featureState = $this->FeatureCheck('v00107');
+        if ($featureState === true) {
             $this->Variable_Register('TemperatureExtractAir', $this->Translate('Temperature (Extract air)'), 'HELIOS.Temperature.Indoor', '', 2, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('TemperatureExtractAir');
         }
-        if ($this->FeatureCheck('v00106') === true) {
+        $featureState = $this->FeatureCheck('v00106');
+        if ($featureState === true) {
             $this->Variable_Register('TemperatureExhaustAir', $this->Translate('Temperature (Exhaust air)'), 'HELIOS.Temperature.Indoor', '', 2, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('TemperatureExhaustAir');
         }
-        if ($this->FeatureCheck('v00108') === true) {
+        $featureState = $this->FeatureCheck('v00108');
+        if ($featureState === true) {
             $this->Variable_Register('TemperatureDuctOutdoorAir', $this->Translate('Temperature (Outdoor air duct)'), 'HELIOS.Temperature.Outdoor', '', 2, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('TemperatureDuctOutdoorAir');
         }
-        if ($this->FeatureCheck('v00146') === true) {
+        $featureState = $this->FeatureCheck('v00146');
+        if ($featureState === true) {
             $this->Variable_Register('TemperatureDuctSupplyAir', $this->Translate('Temperature (Supply air duct)'), 'HELIOS.Temperature.Indoor', '', 2, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('TemperatureDuctSupplyAir');
         }
-        if ($this->FeatureCheck('v00110') === true) {
+        $featureState = $this->FeatureCheck('v00110');
+        if ($featureState === true) {
             $this->Variable_Register('TemperatureReturnWWRegister', $this->Translate('Temperature (Return WW-Register)'), 'HELIOS.Temperature.Indoor', '', 2, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('TemperatureReturnWWRegister');
         }
 
@@ -2294,10 +2747,12 @@ class HELIOS extends IPSModule
         $sid = 1;
         $textid = 1081;
         for ($i = 128; $i <= 135; $i++) {
-            if ($this->FeatureCheck('v00' . $i) === true) {
-                $sensorText = @urldecode($this->Map_ID_to_VA_DataAll('v0' . $textid));
+            $featureState = $this->FeatureCheck('v00' . $i);
+            if ($featureState === true) {
+                $sensorText = $this->Map_ID_to_VA_DataAll('v0' . $textid);
+                $sensorText = is_string($sensorText) ? urldecode($sensorText) : '';
                 $this->Variable_Register('SensorCO2_' . $sid, $this->Translate('CO2 sensor') . ' (' . $sensorText . ')', 'HELIOS.CO2VOC.ppm', '', 1, false);
-            } else {
+            } elseif ($featureState === false) {
                 $this->Variable_Unregister('SensorCO2_' . $sid);
             }
             $sid++;
@@ -2308,11 +2763,13 @@ class HELIOS extends IPSModule
         $sid = 1;
         $textid = 1071;
         for ($i = 111; $i <= 118; $i++) {
-            if ($this->FeatureCheck('v00' . $i) === true) {
-                $sensorText = @urldecode($this->Map_ID_to_VA_DataAll('v0' . $textid));
+            $featureState = $this->FeatureCheck('v00' . $i);
+            if ($featureState === true) {
+                $sensorText = $this->Map_ID_to_VA_DataAll('v0' . $textid);
+                $sensorText = is_string($sensorText) ? urldecode($sensorText) : '';
                 $this->Variable_Register('SensorHumidityRH_' . $sid, $this->Translate('Humidity sensor') . ' (' . $sensorText . ')', 'HELIOS.RelativeHumidity', '', 1, false);
-                $this->Variable_Register('SensorHumidityTC_' . $sid, $this->Translate('Humidity sensor') . ' (' . $sensorText . ')', 'HELIOS.Temperature.Indoor', '', 2, false);
-            } else {
+                $this->Variable_Register('SensorHumidityTC_' . $sid, $this->Translate('Humidity sensor temperature') . ' (' . $sensorText . ')', 'HELIOS.Temperature.Indoor', '', 2, false);
+            } elseif ($featureState === false) {
                 $this->Variable_Unregister('SensorHumidityRH_' . $sid);
                 $this->Variable_Unregister('SensorHumidityTC_' . $sid);
             }
@@ -2324,10 +2781,12 @@ class HELIOS extends IPSModule
         $sid = 1;
         $textid = 1091;
         for ($i = 136; $i <= 143; $i++) {
-            if ($this->FeatureCheck('v00' . $i) === true) {
-                $sensorText = @urldecode($this->Map_ID_to_VA_DataAll('v0' . $textid));
+            $featureState = $this->FeatureCheck('v00' . $i);
+            if ($featureState === true) {
+                $sensorText = $this->Map_ID_to_VA_DataAll('v0' . $textid);
+                $sensorText = is_string($sensorText) ? urldecode($sensorText) : '';
                 $this->Variable_Register('SensorVOC_' . $sid, $this->Translate('VOC sensor') . ' (' . $sensorText . ')', 'HELIOS.CO2VOC.ppm', '', 1, false);
-            } else {
+            } elseif ($featureState === false) {
                 $this->Variable_Unregister('SensorVOC_' . $sid);
             }
             $sid++;
@@ -2335,29 +2794,33 @@ class HELIOS extends IPSModule
         }
 
         // variables for other sensors
-        if ($this->FeatureCheck('v00348') === true) {
+        $featureState = $this->FeatureCheck('v00348');
+        if ($featureState === true) {
             $this->Variable_Register('FanSpeedSupplyAir', $this->Translate('Fan speed (supply air)'), 'HELIOS.FanSpeedRPM', '', 1, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('FanSpeedSupplyAir');
         }
-        if ($this->FeatureCheck('v00349') === true) {
+        $featureState = $this->FeatureCheck('v00349');
+        if ($featureState === true) {
             $this->Variable_Register('FanSpeedExtractAir', $this->Translate('Fan speed (extract air)'), 'HELIOS.FanSpeedRPM', '', 1, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('FanSpeedExtractAir');
         }
 
         // variables for pre/afterheater values
-        if ($this->Preheater_Status_Get() === true) {
+        $featureState = $this->Preheater_Status_Get();
+        if ($featureState === true) {
             $this->Variable_Register('PreheaterActualPower', $this->Translate('Preheater - Actual power'), 'HELIOS.PreAfterheater.Perc.Int', '', 1, false);
             $this->Variable_Register('PreheaterHeatOutputDelivered', $this->Translate('Preheater - Heat output delivered'), 'HELIOS.PreAfterheater.Perc.Float', '', 2, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('PreheaterActualPower');
             $this->Variable_Unregister('PreheaterHeatOutputDelivered');
         }
-        if ($this->Afterheater_Status_Get() === true) {
+        $featureState = $this->Afterheater_Status_Get();
+        if ($featureState === true) {
             $this->Variable_Register('AfterheaterActualPower', $this->Translate('Afterheater - Actual power'), 'HELIOS.PreAfterheater.Perc.Int', '', 1, false);
             $this->Variable_Register('AfterheaterHeatOutputDelivered', $this->Translate('Afterheater - Heat output delivered'), 'HELIOS.PreAfterheater.Perc.Float', '', 2, false);
-        } else {
+        } elseif ($featureState === false) {
             $this->Variable_Unregister('AfterheaterActualPower');
             $this->Variable_Unregister('AfterheaterHeatOutputDelivered');
         }
@@ -2370,15 +2833,14 @@ class HELIOS extends IPSModule
     }
 
 
-    private function VariableProfiles_Create($overwrite = false)
+    /**
+     * VariableProfiles_Create (creates missing profiles; existing profiles are kept with the user's changes,
+     * only the device and configuration dependent profiles HELIOS.FanLevel and HELIOS.WeekProgram are updated)
+     *
+     * @param $update (true: update HELIOS.FanLevel and HELIOS.WeekProgram if they already exist)
+     */
+    private function VariableProfiles_Create($update = false)
     {
-        if ($overwrite === true) {
-            $VarProfilesAR = array('HELIOS.Bypass', 'HELIOS.CO2VOC.ppm', 'HELIOS.Days', 'HELIOS.DefrostState', 'HELIOS.ErrorNoYes', 'HELIOS.FanLevel', 'HELIOS.FanSpeedRPM', 'HELIOS.FanLevelPercent', 'HELIOS.Filter.Months', 'HELIOS.HeatRecoveryEfficiency', 'HELIOS.Mode', 'HELIOS.ModeDuration', 'HELIOS.ModeIntervalTime', 'HELIOS.ModeActivationPeriod', 'HELIOS.OperatingModeRemainingTime', 'HELIOS.ModeVacationProgram', 'HELIOS.OperatingHours', 'HELIOS.OperatingMode', 'HELIOS.PreAfterheater.Perc.Float', 'HELIOS.PreAfterheater.Perc.Int', 'HELIOS.PreAfterheaterState', 'HELIOS.RelativeHumidity', 'HELIOS.ResetAction', 'HELIOS.StateSwitch', 'HELIOS.Temperature.Indoor', 'HELIOS.Temperature.Outdoor', 'HELIOS.VOCCO2HUMControl', 'HELIOS.WeekProgram');
-            foreach ($VarProfilesAR as $VarProfilNameDEL) {
-                @IPS_DeleteVariableProfile($VarProfilNameDEL);
-            }
-        }
-
         $VarProfileName = 'HELIOS.Bypass';
         if (IPS_VariableProfileExists($VarProfileName) === false) {
             IPS_CreateVariableProfile($VarProfileName, 0);
@@ -2425,33 +2887,52 @@ class HELIOS extends IPSModule
         }
 
         $VarProfileName = 'HELIOS.FanLevel';
-        if (IPS_VariableProfileExists($VarProfileName) === false) {
+        $profileExists = IPS_VariableProfileExists($VarProfileName);
+        if (($profileExists === false) || ($update === true)) {
             $FanLevelRangeAR = $this->FanLevel_Range_Determine();
-            if ((is_array($FanLevelRangeAR) === true) && (@array_key_exists('max', $FanLevelRangeAR) && array_key_exists('min', $FanLevelRangeAR) === true) && (@array_key_exists('max', $FanLevelRangeAR))) {
-                $FanLevelMIN = $FanLevelRangeAR['min'];
-                $FanLevelMAX = $FanLevelRangeAR['max'];
-            } else {
+            if (is_array($FanLevelRangeAR) && array_key_exists('min', $FanLevelRangeAR) && array_key_exists('max', $FanLevelRangeAR)) {
+                $FanLevelMIN = (int)$FanLevelRangeAR['min'];
+                $FanLevelMAX = (int)$FanLevelRangeAR['max'];
+            } elseif ($profileExists === false) {
                 $FanLevelMIN = 0;
                 $FanLevelMAX = 4;
+            } else {
+                // Range of the device unknown - keep the existing profile unchanged
+                $FanLevelMIN = false;
+                $FanLevelMAX = false;
             }
 
-            IPS_CreateVariableProfile($VarProfileName, 1);
-            for ($flc = $FanLevelMIN; $flc <= $FanLevelMAX; $flc++) {
-                if ($flc === 0) {
-                    IPS_SetVariableProfileAssociation($VarProfileName, $flc, $flc . ' (' . $this->Translate('Off') . ')', '', -1);
-                } elseif ($flc === 1) {
-                    IPS_SetVariableProfileAssociation($VarProfileName, $flc, $flc . ' (' . $this->Translate('Moisture protection') . ')', '', -1);
-                } elseif ($flc === 2) {
-                    IPS_SetVariableProfileAssociation($VarProfileName, $flc, $flc . ' (' . $this->Translate('Reduced ventilation') . ')', '', -1);
-                } elseif ($flc === 3) {
-                    IPS_SetVariableProfileAssociation($VarProfileName, $flc, $flc . ' (' . $this->Translate('Nominal ventilation') . ')', '', -1);
-                } elseif ($flc === 4) {
-                    IPS_SetVariableProfileAssociation($VarProfileName, $flc, $flc . ' (' . $this->Translate('Intensive ventilation') . ')', '', -1);
-                } else {
-                    IPS_SetVariableProfileAssociation($VarProfileName, $flc, (string)$flc, '', -1);
+            if ($profileExists === false) {
+                IPS_CreateVariableProfile($VarProfileName, 1);
+                IPS_SetVariableProfileIcon($VarProfileName, 'Ventilation');
+            }
+
+            if (($FanLevelMIN !== false) && ($FanLevelMAX !== false)) {
+                for ($flc = $FanLevelMIN; $flc <= $FanLevelMAX; $flc++) {
+                    if ($flc === 0) {
+                        $flcName = $flc . ' (' . $this->Translate('Off') . ')';
+                    } elseif ($flc === 1) {
+                        $flcName = $flc . ' (' . $this->Translate('Moisture protection') . ')';
+                    } elseif ($flc === 2) {
+                        $flcName = $flc . ' (' . $this->Translate('Reduced ventilation') . ')';
+                    } elseif ($flc === 3) {
+                        $flcName = $flc . ' (' . $this->Translate('Nominal ventilation') . ')';
+                    } elseif ($flc === 4) {
+                        $flcName = $flc . ' (' . $this->Translate('Intensive ventilation') . ')';
+                    } else {
+                        $flcName = (string)$flc;
+                    }
+                    $this->VariableProfile_Association_Update($VarProfileName, $flc, $flcName);
+                }
+
+                // Remove fan levels the device does not offer
+                foreach (IPS_GetVariableProfile($VarProfileName)['Associations'] as $association) {
+                    $associationValue = (int)$association['Value'];
+                    if (($associationValue < $FanLevelMIN) || ($associationValue > $FanLevelMAX)) {
+                        IPS_SetVariableProfileAssociation($VarProfileName, $associationValue, '', '', -1);
+                    }
                 }
             }
-            IPS_SetVariableProfileIcon($VarProfileName, 'Ventilation');
         }
 
         $VarProfileName = 'HELIOS.FanSpeedRPM';
@@ -2644,16 +3125,44 @@ class HELIOS extends IPSModule
         }
 
         $VarProfileName = 'HELIOS.WeekProgram';
-        if (IPS_VariableProfileExists($VarProfileName) === false) {
-            IPS_CreateVariableProfile($VarProfileName, 1);
-            IPS_SetVariableProfileAssociation($VarProfileName, 0, $this->ReadPropertyString('weekprogram_0_name'), '', -1);
-            IPS_SetVariableProfileAssociation($VarProfileName, 1, $this->ReadPropertyString('weekprogram_1_name'), '', -1);
-            IPS_SetVariableProfileAssociation($VarProfileName, 2, $this->ReadPropertyString('weekprogram_2_name'), '', -1);
-            IPS_SetVariableProfileAssociation($VarProfileName, 3, $this->ReadPropertyString('weekprogram_3_name'), '', -1);
-            IPS_SetVariableProfileAssociation($VarProfileName, 4, $this->ReadPropertyString('weekprogram_4_name'), '', -1);
-            IPS_SetVariableProfileAssociation($VarProfileName, 5, $this->Translate('Off'), '', -1);
-            IPS_SetVariableProfileIcon($VarProfileName, 'Database');
+        $profileExists = IPS_VariableProfileExists($VarProfileName);
+        if (($profileExists === false) || ($update === true)) {
+            if ($profileExists === false) {
+                IPS_CreateVariableProfile($VarProfileName, 1);
+                IPS_SetVariableProfileIcon($VarProfileName, 'Database');
+            }
+            for ($wpc = 0; $wpc <= 4; $wpc++) {
+                $this->VariableProfile_Association_Update($VarProfileName, $wpc, $this->ReadPropertyString('weekprogram_' . $wpc . '_name'));
+            }
+            $this->VariableProfile_Association_Update($VarProfileName, 5, $this->Translate('Off'));
         }
+    }
+
+
+    /**
+     * VariableProfile_Association_Update (sets the name of an association; icon and color of an existing association are kept)
+     *
+     * @param $profileName
+     * @param $value
+     * @param $name
+     * @return void
+     */
+    private function VariableProfile_Association_Update($profileName, $value, $name)
+    {
+        $icon = '';
+        $color = -1;
+        foreach (IPS_GetVariableProfile($profileName)['Associations'] as $association) {
+            if ((int)$association['Value'] === $value) {
+                if ($association['Name'] === $name) {
+                    return;
+                }
+                $icon = $association['Icon'];
+                $color = $association['Color'];
+                break;
+            }
+        }
+
+        IPS_SetVariableProfileAssociation($profileName, $value, $name, $icon, $color);
     }
 
 
@@ -2678,7 +3187,7 @@ class HELIOS extends IPSModule
                 IPS_SetEventScheduleAction($eventID, 0, '0 - ' . $this->Translate('Off'), 0xEC5A1F, 'HELIOS_FanLevel_Set($_IPS["TARGET"], 0);');
             }
             IPS_SetEventScheduleAction($eventID, 1, '1 - ' . $this->Translate('Moisture protection'), 0x1BE2EB, 'HELIOS_FanLevel_Set($_IPS["TARGET"], 1);');
-            IPS_SetEventScheduleAction($eventID, 2, '2 - ' . $this->Translate('Reduced ventilation'), 0x198F775, 'HELIOS_FanLevel_Set($_IPS["TARGET"], 2);');
+            IPS_SetEventScheduleAction($eventID, 2, '2 - ' . $this->Translate('Reduced ventilation'), 0x98F775, 'HELIOS_FanLevel_Set($_IPS["TARGET"], 2);');
             IPS_SetEventScheduleAction($eventID, 3, '3 - ' . $this->Translate('Nominal ventilation'), 0x19CE0D, 'HELIOS_FanLevel_Set($_IPS["TARGET"], 3);');
             IPS_SetEventScheduleAction($eventID, 4, '4 - ' . $this->Translate('Intensive ventilation'), 0xE5C012, 'HELIOS_FanLevel_Set($_IPS["TARGET"], 4);');
             IPS_SetEventActive($eventID, false);
@@ -2768,7 +3277,7 @@ class HELIOS extends IPSModule
     {
         if ($live === false) {
             $dataAR = $this->GetBufferX('MultiBuffer_DataListAll');
-            if (@count($dataAR) > 0) {
+            if (is_array($dataAR) && (count($dataAR) > 0)) {
                 return $dataAR;
             }
         }
@@ -2781,7 +3290,7 @@ class HELIOS extends IPSModule
     {
         if ($live === false) {
             $dataAR = $this->GetBufferX('MultiBuffer_KWLdataAR_combined');
-            if (@count($dataAR) > 0) {
+            if (is_array($dataAR) && (count($dataAR) > 0)) {
                 return $dataAR;
             }
         }
@@ -2822,12 +3331,13 @@ class HELIOS extends IPSModule
     {
         $vID = 'v00037';
 
-        if (($value >= 0) || ($value <= 2)) {
+        if (($value >= 0) && ($value <= 2)) {
             $result = $this->FunctionHelperSET($vID, $value);
             $this->SetValue_IfDifferent('CO2Control', $value);
             return $result;
         }
 
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0037 // ' . $this->Translate('Invalid parameter value') . ' // Value = ' . $value . ' // Value (min-max) = 0-2', 0, KL_ERROR);
         return false;
     }
 
@@ -2850,7 +3360,8 @@ class HELIOS extends IPSModule
         if ($this->GetBuffer($vID_value) === '1') {
             $resultAR = array();
 
-            $dataTEXT = @urldecode($this->Map_ID_to_VA_DataAll($vID_text));
+            $dataTEXT = $this->Map_ID_to_VA_DataAll($vID_text);
+            $dataTEXT = is_string($dataTEXT) ? urldecode($dataTEXT) : '';
             if ($dataTEXT !== false) {
                 $resultAR['Description'] = $dataTEXT;
             }
@@ -2888,6 +3399,12 @@ class HELIOS extends IPSModule
     {
         $dataAR = $this->System_Messages_Status_Get();
 
+        // Without status data the defrost state is unknown: keep the variables unchanged
+        if (is_array($dataAR) === false) {
+            return false;
+        }
+
+        $resultAR = array();
         if ($dataAR[25] === '') {
             $resultAR['HeatExchanger'] = false;
         } else {
@@ -2919,7 +3436,12 @@ class HELIOS extends IPSModule
 
         $imageURL = 'http://' . $host . '/images/g' . $orderNumber . '.png';
         $image_baseRAW = $this->curl_GET($imageURL);
-        $image_base64 = base64_encode($image_baseRAW);
+
+        // curl_GET returns false on connection errors - the error message follows below
+        $image_base64 = '';
+        if (is_string($image_baseRAW)) {
+            $image_base64 = base64_encode($image_baseRAW);
+        }
 
         if (@strlen($image_base64) > 1000) {
             if ($this->ReadPropertyBoolean('show_deviceimage') === true) {
@@ -2983,46 +3505,93 @@ class HELIOS extends IPSModule
 
     public function FanLevel_Set(int $fanlevel)
     {
-        $FanLevelMIN = (int)$this->GetBuffer('FanLevelMIN');
-        $FanLevelMAX = (int)$this->GetBuffer('FanLevelMAX');
-
-        if (($fanlevel >= $FanLevelMIN) || ($fanlevel <= $FanLevelMAX)) {
-            $this->SetValue_IfDifferent('FanLevel', $fanlevel);
-            $this->OperatingMode_Set('manu');
-            IPS_Sleep(2000);
-            $result_fanlevel = $this->FunctionHelperSET('v00102', $fanlevel);
-            $this->Timer_Control('GetAfterSet', 1);
-            return $result_fanlevel;
+        if ($this->WriteLock_Enter(__FUNCTION__) === false) {
+            return false;
         }
 
-        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0034 // ' . $this->Translate('The defined fan level is lower than the minimum allowed fan level or higher than the maximum possible fan level - processing is aborted') . ' // ' . $this->Translate('Defined fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $FanLevelMIN . '-' . $FanLevelMAX, 0, KL_ERROR);
-        return false;
+        try {
+            // Limits not yet buffered (e.g. BasicInit failed at startup) - determine them now
+            if (($this->GetBuffer('FanLevelMIN') === '') || ($this->GetBuffer('FanLevelMAX') === '')) {
+                $this->FanLevel_Range_Determine();
+            }
+            if ($this->GetBuffer('FanLevelMAX') === '') {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0038 // ' . $this->Translate('The largest permissible fan level could not be determined'), 0, KL_ERROR);
+                return false;
+            }
+
+            $FanLevelMIN = (int)$this->GetBuffer('FanLevelMIN');
+            $FanLevelMAX = (int)$this->GetBuffer('FanLevelMAX');
+
+            if (($fanlevel >= $FanLevelMIN) && ($fanlevel <= $FanLevelMAX)) {
+                $this->FanLevel_Period_Stop();
+                $this->SetValue_IfDifferent('FanLevel', $fanlevel);
+                $this->OperatingMode_Set('manu');
+                IPS_Sleep(2000);
+                $result_fanlevel = $this->FunctionHelperSET('v00102', $fanlevel);
+                $this->Timer_Control('GetAfterSet', 1);
+                return $result_fanlevel;
+            }
+
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0034 // ' . $this->Translate('The defined fan level is lower than the minimum allowed fan level or higher than the maximum possible fan level - processing is aborted') . ' // ' . $this->Translate('Defined fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $FanLevelMIN . '-' . $FanLevelMAX, 0, KL_ERROR);
+            return false;
+        } finally {
+            $this->WriteLock_Leave();
+        }
+    }
+
+
+    /**
+     * FanLevel_Period_Stop (a newer fan level or operating mode command replaces a running HELIOS_FanLevel_SetForPeriod,
+     * so the timer must no longer switch back to "auto" afterwards; FanLevel_SetForPeriod starts it again after its own command)
+     *
+     * @return void
+     */
+    private function FanLevel_Period_Stop()
+    {
+        $this->Timer_Control('FanLevel_Period', 0);
     }
 
 
     public function FanLevel_SetForPeriod(int $fanlevel, int $minutes)
     {
-        $FanLevelMIN = (int)$this->GetBuffer('FanLevelMIN');
-        $FanLevelMAX = (int)$this->GetBuffer('FanLevelMAX');
-
-        if (($fanlevel >= $FanLevelMIN) || ($fanlevel <= $FanLevelMAX)) {
-            $this->SetValue_IfDifferent('FanLevel', $fanlevel);
-            $this->OperatingMode_Set('manu');
-
-            IPS_Sleep(2000);
-
-            $result_fanlevel = $this->FunctionHelperSET('v00102', $fanlevel);
-            // Start timer with for given period
-            $this->SetBuffer('FanLevel_Period_Seconds', $minutes * 60);
-            $this->Timer_Control('FanLevel_Period', 1);
-
-            $this->Timer_Control('GetAfterSet', 1);
-
-            return $result_fanlevel;
+        if ($this->WriteLock_Enter(__FUNCTION__) === false) {
+            return false;
         }
 
-        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0034 // ' . $this->Translate('The defined fan level is lower than the minimum allowed fan level or higher than the maximum possible fan level - processing is aborted') . ' // ' . $this->Translate('Defined fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $FanLevelMIN . '-' . $FanLevelMAX, 0, KL_ERROR);
-        return false;
+        try {
+            // Limits not yet buffered (e.g. BasicInit failed at startup) - determine them now
+            if (($this->GetBuffer('FanLevelMIN') === '') || ($this->GetBuffer('FanLevelMAX') === '')) {
+                $this->FanLevel_Range_Determine();
+            }
+            if ($this->GetBuffer('FanLevelMAX') === '') {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0038 // ' . $this->Translate('The largest permissible fan level could not be determined'), 0, KL_ERROR);
+                return false;
+            }
+
+            $FanLevelMIN = (int)$this->GetBuffer('FanLevelMIN');
+            $FanLevelMAX = (int)$this->GetBuffer('FanLevelMAX');
+
+            if (($fanlevel >= $FanLevelMIN) && ($fanlevel <= $FanLevelMAX)) {
+                $this->SetValue_IfDifferent('FanLevel', $fanlevel);
+                $this->OperatingMode_Set('manu');
+
+                IPS_Sleep(2000);
+
+                $result_fanlevel = $this->FunctionHelperSET('v00102', $fanlevel);
+                // Start timer with for given period
+                $this->SetBuffer('FanLevel_Period_Seconds', (string)($minutes * 60));
+                $this->Timer_Control('FanLevel_Period', 1);
+
+                $this->Timer_Control('GetAfterSet', 1);
+
+                return $result_fanlevel;
+            }
+
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0034 // ' . $this->Translate('The defined fan level is lower than the minimum allowed fan level or higher than the maximum possible fan level - processing is aborted') . ' // ' . $this->Translate('Defined fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $FanLevelMIN . '-' . $FanLevelMAX, 0, KL_ERROR);
+            return false;
+        } finally {
+            $this->WriteLock_Leave();
+        }
     }
 
 
@@ -3072,10 +3641,11 @@ class HELIOS extends IPSModule
     {
         $vID = 'v01032';
 
-        if (($value >= 3) || ($value <= 12)) {
+        if (($value >= 3) && ($value <= 12)) {
             return $this->FunctionHelperSET($vID, $value);
         }
 
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0037 // ' . $this->Translate('Invalid parameter value') . ' // Value = ' . $value . ' // Value (min-max) = 3-12', 0, KL_ERROR);
         return false;
     }
 
@@ -3181,12 +3751,13 @@ class HELIOS extends IPSModule
     {
         $vID = 'v00033';
 
-        if (($value >= 0) || ($value <= 2)) {
+        if (($value >= 0) && ($value <= 2)) {
             $result = $this->FunctionHelperSET($vID, $value);
             $this->SetValue_IfDifferent('HumidityControl', $value);
             return $result;
         }
 
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0037 // ' . $this->Translate('Invalid parameter value') . ' // Value = ' . $value . ' // Value (min-max) = 0-2', 0, KL_ERROR);
         return false;
     }
 
@@ -3252,7 +3823,8 @@ class HELIOS extends IPSModule
         $resultAR = array();
 
         if ($this->GetBuffer($vID1) === '1') {
-            $dataTEXT = @urldecode($this->Map_ID_to_VA_DataAll($vID3));
+            $dataTEXT = $this->Map_ID_to_VA_DataAll($vID3);
+            $dataTEXT = is_string($dataTEXT) ? urldecode($dataTEXT) : '';
             if ($dataTEXT !== false) {
                 $resultAR['Description'] = $dataTEXT;
             }
@@ -3306,59 +3878,69 @@ class HELIOS extends IPSModule
 
     public function OperatingMode_Party_Set(bool $activate, int $fanlevel, int $duration)
     {
-        $vID_Duration = 'v00091';
-        $vID_FanLevel = 'v00092';
-        $vID_Mode = 'v00094';
+        if ($this->WriteLock_Enter(__FUNCTION__) === false) {
+            return false;
+        }
 
-        // Deactivate mode?
-        if ($activate === false) {
-            $postData = $vID_Duration . '=0&' . $vID_Mode . '=0';
+        try {
+            $vID_Duration = 'v00091';
+            $vID_FanLevel = 'v00092';
+            $vID_Mode = 'v00094';
+
+            // Deactivate mode?
+            if ($activate === false) {
+                $postData = $vID_Duration . '=0&' . $vID_Mode . '=0';
+                $this->FanLevel_Period_Stop();
+                $result = $this->FunctionHelperSETcustom('party.htm', $postData);
+                $this->Timer_Control('GetAfterSet', 1);
+
+                return $result;
+            }
+
+            // Is another mode active that has to be stopped first?
+            $currentMode = $this->OperatingMode_GetInternal(false);
+            if (($currentMode === 3) || ($currentMode === 4)) {
+                $this->OperatingMode_Cancel($currentMode);
+            }
+
+            // Determine smallest permitted fan level
+            $fanLevelMIN = $this->GetBuffer('FanLevelMIN');
+            if ($fanLevelMIN === '') {
+                $dataMIN = $this->System_FanLevelMin_Get();
+                if ($dataMIN === NULL) {
+                    $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0019 // ' . $this->Translate('The smallest permitted fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($dataMIN), 0, KL_ERROR);
+                    return false;
+                }
+                $fanLevelMIN = (int)$dataMIN;
+            }
+
+            // Determine largest permitted fan level
+            $fanLevelMAX = $this->GetBuffer('FanLevelMAX');
+            if ($fanLevelMAX === '') {
+                $fanDataAR = $this->FanLevel_Range_Determine();
+                if ((is_array($fanDataAR) === false) || (array_key_exists('max', $fanDataAR) === false)) {
+                    $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0020 // ' . $this->Translate('The largest permissible fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($fanDataAR), 0, KL_ERROR);
+                    return false;
+                }
+                $fanLevelMAX = $fanDataAR['max'];
+            }
+
+            // Check for valid parameters
+            if (($fanlevel < $fanLevelMIN) || ($fanlevel > $fanLevelMAX) || ($duration > 180) || ($duration < 5)) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0021 // ' . $this->Translate('Invalid parameter value') . ' // ' . $this->Translate('Fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $fanLevelMIN . '-' . $fanLevelMAX . ' // ' . $this->Translate('Duration') . ' = ' . $duration . ' // ' . $this->Translate('Duration (min-max)') . ' = 5-180', 0, KL_ERROR);
+                return false;
+            }
+
+            // Activate mode
+            $postData = $vID_FanLevel . '=' . $fanlevel . '&' . $vID_Duration . '=' . $duration . '&' . $vID_Mode . '=1';
+            $this->FanLevel_Period_Stop();
             $result = $this->FunctionHelperSETcustom('party.htm', $postData);
             $this->Timer_Control('GetAfterSet', 1);
 
             return $result;
+        } finally {
+            $this->WriteLock_Leave();
         }
-
-        // Is another mode active that has to be stopped first?
-        $currentMode = $this->OperatingMode_GetInternal(false);
-        if (($currentMode === 3) || ($currentMode === 4)) {
-            $this->OperatingMode_Cancel($currentMode);
-        }
-
-        // Determine smallest permitted fan level
-        $fanLevelMIN = $this->GetBuffer('FanLevelMIN');
-        if ($fanLevelMIN === '') {
-            $dataMIN = $this->System_FanLevelMin_Get();
-            if ($dataMIN === NULL) {
-                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0019 // ' . $this->Translate('The smallest permitted fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($dataMIN), 0, KL_ERROR);
-                return false;
-            }
-            $fanLevelMIN = (int)$dataMIN;
-        }
-
-        // Determine largest permitted fan level
-        $fanLevelMAX = $this->GetBuffer('FanLevelMAX');
-        if ($fanLevelMAX === '') {
-            $fanDataAR = $this->FanLevel_Range_Determine();
-            if (is_array($fanDataAR) && !array_key_exists('FanLevelMAX', $fanDataAR)) {
-                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0020 // ' . $this->Translate('The largest permissible fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($fanDataAR), 0, KL_ERROR);
-                return false;
-            }
-            $fanLevelMAX = $fanDataAR['FanLevelMAX'];
-        }
-
-        // Check for valid parameters
-        if (($fanlevel < $fanLevelMIN) || ($fanlevel > $fanLevelMAX) || ($duration > 180) || ($duration < 5)) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0021 // ' . $this->Translate('Invalid parameter value') . ' // ' . $this->Translate('Fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $fanLevelMIN . '-' . $fanLevelMAX . ' // ' . $this->Translate('Duration') . ' = ' . $duration . ' // ' . $this->Translate('Duration (min-max)') . ' = 5-180', 0, KL_ERROR);
-            return false;
-        }
-
-        // Activate mode
-        $postData = $vID_FanLevel . '=' . $fanlevel . '&' . $vID_Duration . '=' . $duration . '&' . $vID_Mode . '=1';
-        $result = $this->FunctionHelperSETcustom('party.htm', $postData);
-        $this->Timer_Control('GetAfterSet', 1);
-
-        return $result;
     }
 
 
@@ -3419,105 +4001,124 @@ class HELIOS extends IPSModule
 
     public function OperatingMode_Set(string $value)
     {
-        $mode_lowercase = strtolower($value);
-        $mode_int = (int)$value;
-        if (($mode_lowercase === 'man') || ($mode_lowercase === 'manu') || ($mode_lowercase === 'manual') || ($mode_lowercase === 'manuell') || ($mode_int === 1)) {
-            $mode = 1;
-        } else {
-            $mode = 0;
+        if ($this->WriteLock_Enter(__FUNCTION__) === false) {
+            return false;
         }
 
-        $this->SetValue_IfDifferent('OperatingMode', $mode);
+        try {
+            $mode_lowercase = strtolower($value);
+            $mode_int = (int)$value;
+            if (($mode_lowercase === 'man') || ($mode_lowercase === 'manu') || ($mode_lowercase === 'manual') || ($mode_lowercase === 'manuell') || ($mode_int === 1)) {
+                $mode = 1;
+            } else {
+                $mode = 0;
+            }
 
-        // Is another mode active that has to be stopped first?
-        $currentMode = $this->OperatingMode_GetInternal(false);
-        if (($currentMode === 2) || ($currentMode === 3) || ($currentMode === 4)) {
-            $this->OperatingMode_Cancel($currentMode);
+            $this->FanLevel_Period_Stop();
+            $this->SetValue_IfDifferent('OperatingMode', $mode);
+
+            // Is another mode active that has to be stopped first?
+            $currentMode = $this->OperatingMode_GetInternal(false);
+            if (($currentMode === 2) || ($currentMode === 3) || ($currentMode === 4)) {
+                $this->OperatingMode_Cancel($currentMode);
+            }
+
+            $this->Timer_Control('GetAfterSet', 1);
+
+            return $this->FunctionHelperSET('v00101', $mode);
+        } finally {
+            $this->WriteLock_Leave();
         }
-
-        $this->Timer_Control('GetAfterSet', 1);
-
-        return $this->FunctionHelperSET('v00101', $mode);
     }
 
 
     public function OperatingMode_Vacation_Set(int $program, int $fanlevel, string $dateStart, string $dateEnd, int $intervalTime, int $activationPeriod)
     {
-        $vID_Mode = 'v00601';
-        $vID_FanLevel = 'v00602';
-        $vID_DateStart = 'v00603';
-        $vID_DateEnd = 'v00604';
-        $vID_IntervalTime = 'v00605';
-        $vID_activationPeriod = 'v00606';
+        if ($this->WriteLock_Enter(__FUNCTION__) === false) {
+            return false;
+        }
 
-        // Deactivate mode?
-        if ($program === 0) {
-            $postData = $vID_Mode . '=0';
+        try {
+            $vID_Mode = 'v00601';
+            $vID_FanLevel = 'v00602';
+            $vID_DateStart = 'v00603';
+            $vID_DateEnd = 'v00604';
+            $vID_IntervalTime = 'v00605';
+            $vID_activationPeriod = 'v00606';
+
+            // Deactivate mode?
+            if ($program === 0) {
+                $postData = $vID_Mode . '=0';
+                $this->FanLevel_Period_Stop();
+                $result = $this->FunctionHelperSETcustom('urlaub.htm', $postData);
+                $this->Timer_Control('GetAfterSet', 1);
+
+                return $result;
+            }
+
+            // Is another mode active that has to be stopped first?
+            $currentMode = $this->OperatingMode_GetInternal(false);
+            if (($currentMode === 2) || ($currentMode === 3)) {
+                $this->OperatingMode_Cancel($currentMode);
+            }
+
+            // Check date start
+            if ($this->DateFormat_Check($dateStart) === false) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0022 // ' . $this->Translate('The entered date (start) is invalid or in the wrong format - valid format is ') . $this->DateFormat_Expected() . ' // ' . $this->Translate('Date entered') . ' = ' . $this->DataToString($dateStart), 0, KL_ERROR);
+                return false;
+            }
+
+            // Check date end
+            if ($this->DateFormat_Check($dateEnd) === false) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0023 // ' . $this->Translate('The entered date (end) is invalid or in the wrong format - valid format is ') . $this->DateFormat_Expected() . ' // ' . $this->Translate('Date entered') . ' = ' . $this->DataToString($dateEnd), 0, KL_ERROR);
+                return false;
+            }
+
+            // Determine smallest permitted fan level
+            $fanLevelMIN = $this->GetBuffer('FanLevelMIN');
+            if ($fanLevelMIN === '') {
+                $dataMIN = $this->System_FanLevelMin_Get();
+                if ($dataMIN === NULL) {
+                    $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0024 // ' . $this->Translate('The smallest permitted fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($dataMIN), 0, KL_ERROR);
+                    return false;
+                }
+                $fanLevelMIN = (int)$dataMIN;
+            }
+
+            // Determine largest permitted fan level
+            $fanLevelMAX = $this->GetBuffer('FanLevelMAX');
+            if ($fanLevelMAX === '') {
+                $fanDataAR = $this->FanLevel_Range_Determine();
+                if ((is_array($fanDataAR) === false) || (array_key_exists('max', $fanDataAR) === false)) {
+                    $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0025 // ' . $this->Translate('The largest permissible fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($fanDataAR), 0, KL_ERROR);
+                    return false;
+                }
+                $fanLevelMAX = $fanDataAR['max'];
+            }
+
+            // Check for valid parameters
+            if (($program < 0) || ($program > 2) || ($fanlevel < $fanLevelMIN) || ($fanlevel > $fanLevelMAX) || ($intervalTime < 1) || ($intervalTime > 24) || ($activationPeriod < 5) || ($activationPeriod > 300)) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0026 // ' . $this->Translate('Invalid parameter value') . ' // ' . $this->Translate('Program') . ' = ' . $program . ' // ' . $this->Translate('Program (min-max)') . ' = 0-2 // ' . $this->Translate('Fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $fanLevelMIN . '-' . $fanLevelMAX . ' // ' . $this->Translate('Interval time') . ' = ' . $intervalTime . ' // ' . $this->Translate('Interval time (min-max)') . ' = 1-24' . ' // ' . $this->Translate('On time') . ' = ' . $activationPeriod . ' // ' . $this->Translate('On time (min-max)') . ' = 5-300', 0, KL_ERROR);
+                return false;
+            }
+
+            // Activate mode
+            $postData = '';
+            if ($program === 1) {
+                $postData = $vID_Mode . '=1&' . $vID_FanLevel . '=' . $fanlevel . '&' . $vID_DateStart . '=' . $dateStart . '&' . $vID_DateEnd . '=' . $dateEnd . '&' . $vID_IntervalTime . '=' . $intervalTime . '&' . $vID_activationPeriod . '=' . $activationPeriod . '&v01050=2&v01051=2';
+            } elseif ($program === 2) {
+                $aw_IntervalTime = $this->FunctionHelperGET($vID_IntervalTime, __FUNCTION__, true);
+                $aw_ActivationPeriod = $this->FunctionHelperGET($vID_activationPeriod, __FUNCTION__, true);
+                $postData = $vID_Mode . '=2&' . $vID_FanLevel . '=' . $fanlevel . '&' . $vID_DateStart . '=' . $dateStart . '&' . $vID_DateEnd . '=' . $dateEnd . '&' . $vID_IntervalTime . '=' . $aw_IntervalTime . '&' . $vID_activationPeriod . '=' . $aw_ActivationPeriod . '&v01050=2&v01051=2';
+            }
+            $this->FanLevel_Period_Stop();
             $result = $this->FunctionHelperSETcustom('urlaub.htm', $postData);
             $this->Timer_Control('GetAfterSet', 1);
 
             return $result;
+        } finally {
+            $this->WriteLock_Leave();
         }
-
-        // Is another mode active that has to be stopped first?
-        $currentMode = $this->OperatingMode_GetInternal(false);
-        if (($currentMode === 2) || ($currentMode === 3)) {
-            $this->OperatingMode_Cancel($currentMode);
-        }
-
-        // Check date start
-        if ($this->DateFormat_Check($dateStart) === false) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0022 // ' . $this->Translate('The entered date (start) is invalid or in the wrong format - valid format is ') . ' // ' . $this->Translate('Date entered') . ' = ' . $this->DataToString($dateStart), 0, KL_ERROR);
-            return false;
-        }
-
-        // Check date end
-        if ($this->DateFormat_Check($dateStart) === false) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0023 // ' . $this->Translate('The entered date (end) is invalid or in the wrong format - valid format is ') . ' // ' . $this->Translate('Date entered') . ' = ' . $this->DataToString($dateEnd), 0, KL_ERROR);
-            return false;
-        }
-
-        // Determine smallest permitted fan level
-        $fanLevelMIN = $this->GetBuffer('FanLevelMIN');
-        if ($fanLevelMIN === '') {
-            $dataMIN = $this->System_FanLevelMin_Get();
-            if ($dataMIN === NULL) {
-                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0024 // ' . $this->Translate('The smallest permitted fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($dataMIN), 0, KL_ERROR);
-                return false;
-            }
-            $fanLevelMIN = (int)$dataMIN;
-        }
-
-        // Determine largest permitted fan level
-        $fanLevelMAX = $this->GetBuffer('FanLevelMAX');
-        if ($fanLevelMAX === '') {
-            $fanDataAR = $this->FanLevel_Range_Determine();
-            if (is_array($fanDataAR) && !array_key_exists('FanLevelMAX', $fanDataAR)) {
-                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0025 // ' . $this->Translate('The largest permissible fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($fanDataAR), 0, KL_ERROR);
-                return false;
-            }
-            $fanLevelMAX = $fanDataAR['FanLevelMAX'];
-        }
-
-        // Check for valid parameters
-        if (($program < 0) || ($program > 2) || ($fanlevel < $fanLevelMIN) || ($fanlevel > $fanLevelMAX) || ($intervalTime < 1) || ($intervalTime > 24) || ($activationPeriod < 5) || ($activationPeriod > 300)) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0026 // ' . $this->Translate('Invalid parameter value') . ' // ' . $this->Translate('Program') . ' = ' . $program . ' // ' . $this->Translate('Program (min-max)') . ' = 0-2 // ' . $this->Translate('Fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $fanLevelMIN . '-' . $fanLevelMAX . ' // ' . $this->Translate('Interval time') . ' = ' . $intervalTime . ' // ' . $this->Translate('Interval time (min-max)') . ' = 1-24' . ' // ' . $this->Translate('On time') . ' = ' . $activationPeriod . ' // ' . $this->Translate('On time (min-max)') . ' = 5-300', 0, KL_ERROR);
-            return false;
-        }
-
-        // Activate mode
-        $postData = '';
-        if ($program === 1) {
-            $postData = $vID_Mode . '=1&' . $vID_FanLevel . '=' . $fanlevel . '&' . $vID_DateStart . '=' . $dateStart . '&' . $vID_DateEnd . '=' . $dateEnd . '&' . $vID_IntervalTime . '=' . $intervalTime . '&' . $vID_activationPeriod . '=' . $activationPeriod . '&v01050=2&v01051=2';
-        } elseif ($program === 2) {
-            $aw_IntervalTime = $this->FunctionHelperGET($vID_IntervalTime, __FUNCTION__, true);
-            $aw_ActivationPeriod = $this->FunctionHelperGET($vID_activationPeriod, __FUNCTION__, true);
-            $postData = $vID_Mode . '=2&' . $vID_FanLevel . '=' . $fanlevel . '&' . $vID_DateStart . '=' . $dateStart . '&' . $vID_DateEnd . '=' . $dateEnd . '&' . $vID_IntervalTime . '=' . $aw_IntervalTime . '&' . $vID_activationPeriod . '=' . $aw_ActivationPeriod . '&v01050=2&v01051=2';
-        }
-        $result = $this->FunctionHelperSETcustom('urlaub.htm', $postData);
-        $this->Timer_Control('GetAfterSet', 1);
-
-        return $result;
     }
 
 
@@ -3530,8 +4131,17 @@ class HELIOS extends IPSModule
         $fanlevel = $this->GetValue('OperatingModePresetVacationFanLevel');
         $dateStartX = $this->GetValue('OperatingModePresetVacationDateStart');
         $dateEndX = $this->GetValue('OperatingModePresetVacationDateEnd');
-        $dateStart = date('d', $dateStartX) . '.' . date('m', $dateStartX) . '.' . date('Y', $dateStartX);
-        $dateEnd = date('d', $dateEndX) . '.' . date('m', $dateEndX) . '.' . date('Y', $dateEndX);
+
+        // The device expects the dates in the date format set in the KWL
+        $dateFormat = $this->DateFormat_Determine();
+        if ($dateFormat === false) {
+            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0039 // ' . $this->Translate('The date format of the device could not be determined - processing is canceled'), 0, KL_ERROR);
+            $this->OperatingMode_Get();
+            return false;
+        }
+        $dateStart = date($dateFormat, $dateStartX);
+        $dateEnd = date($dateFormat, $dateEndX);
+
         $intervalTime = $this->GetValue('OperatingModePresetVacationIntervalTime');
         $activationPeriod = $this->GetValue('OperatingModePresetVacationActivationPeriod');
 
@@ -3570,59 +4180,69 @@ class HELIOS extends IPSModule
 
     public function OperatingMode_Whisper_Set(bool $activate, int $fanlevel, int $duration)
     {
-        $vID_Duration = 'v00096';
-        $vID_FanLevel = 'v00097';
-        $vID_Mode = 'v00099';
+        if ($this->WriteLock_Enter(__FUNCTION__) === false) {
+            return false;
+        }
 
-        // Deactivate mode?
-        if ($activate === false) {
-            $postData = $vID_Duration . '=0&' . $vID_Mode . '=0';
+        try {
+            $vID_Duration = 'v00096';
+            $vID_FanLevel = 'v00097';
+            $vID_Mode = 'v00099';
+
+            // Deactivate mode?
+            if ($activate === false) {
+                $postData = $vID_Duration . '=0&' . $vID_Mode . '=0';
+                $this->FanLevel_Period_Stop();
+                $result = $this->FunctionHelperSETcustom('ruhe.htm', $postData);
+                $this->Timer_Control('GetAfterSet', 1);
+
+                return $result;
+            }
+
+            // Is another mode active that has to be stopped first?
+            $currentMode = $this->OperatingMode_GetInternal(false);
+            if (($currentMode === 2) || ($currentMode === 4)) {
+                $this->OperatingMode_Cancel($currentMode);
+            }
+
+            // Determine smallest permitted fan level
+            $fanLevelMIN = $this->GetBuffer('FanLevelMIN');
+            if ($fanLevelMIN === '') {
+                $dataMIN = $this->System_FanLevelMin_Get();
+                if ($dataMIN === NULL) {
+                    $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0016 // ' . $this->Translate('The smallest permitted fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($dataMIN), 0, KL_ERROR);
+                    return false;
+                }
+                $fanLevelMIN = (int)$dataMIN;
+            }
+
+            // Determine largest permitted fan level
+            $fanLevelMAX = $this->GetBuffer('FanLevelMAX');
+            if ($fanLevelMAX === '') {
+                $fanDataAR = $this->FanLevel_Range_Determine();
+                if ((is_array($fanDataAR) === false) || (array_key_exists('max', $fanDataAR) === false)) {
+                    $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0017 // ' . $this->Translate('The largest permissible fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($fanDataAR), 0, KL_ERROR);
+                    return false;
+                }
+                $fanLevelMAX = $fanDataAR['max'];
+            }
+
+            // Check for valid parameters
+            if (($fanlevel < $fanLevelMIN) || ($fanlevel > $fanLevelMAX) || ($duration > 180) || ($duration < 5)) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0018 // ' . $this->Translate('Invalid parameter value') . ' // ' . $this->Translate('Fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $fanLevelMIN . '-' . $fanLevelMAX . ' // ' . $this->Translate('Duration') . ' = ' . $duration . ' // ' . $this->Translate('Duration (min-max)') . ' = 5-180', 0, KL_ERROR);
+                return false;
+            }
+
+            // Activate mode
+            $postData = $vID_FanLevel . '=' . $fanlevel . '&' . $vID_Duration . '=' . $duration . '&' . $vID_Mode . '=1';
+            $this->FanLevel_Period_Stop();
             $result = $this->FunctionHelperSETcustom('ruhe.htm', $postData);
             $this->Timer_Control('GetAfterSet', 1);
 
             return $result;
+        } finally {
+            $this->WriteLock_Leave();
         }
-
-        // Is another mode active that has to be stopped first?
-        $currentMode = $this->OperatingMode_GetInternal(false);
-        if (($currentMode === 2) || ($currentMode === 4)) {
-            $this->OperatingMode_Cancel($currentMode);
-        }
-
-        // Determine smallest permitted fan level
-        $fanLevelMIN = $this->GetBuffer('FanLevelMIN');
-        if ($fanLevelMIN === '') {
-            $dataMIN = $this->System_FanLevelMin_Get();
-            if ($dataMIN === NULL) {
-                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0016 // ' . $this->Translate('The smallest permitted fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($dataMIN), 0, KL_ERROR);
-                return false;
-            }
-            $fanLevelMIN = (int)$dataMIN;
-        }
-
-        // Determine largest permitted fan level
-        $fanLevelMAX = $this->GetBuffer('FanLevelMAX');
-        if ($fanLevelMAX === '') {
-            $fanDataAR = $this->FanLevel_Range_Determine();
-            if (is_array($fanDataAR) && !array_key_exists('FanLevelMAX', $fanDataAR)) {
-                $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0017 // ' . $this->Translate('The largest permissible fan level could not be determined') . ' // ' . $this->Translate('Data') . ' = ' . $this->DataToString($fanDataAR), 0, KL_ERROR);
-                return false;
-            }
-            $fanLevelMAX = $fanDataAR['FanLevelMAX'];
-        }
-
-        // Check for valid parameters
-        if (($fanlevel < $fanLevelMIN) || ($fanlevel > $fanLevelMAX) || ($duration > 180) || ($duration < 5)) {
-            $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0018 // ' . $this->Translate('Invalid parameter value') . ' // ' . $this->Translate('Fan level') . ' = ' . $fanlevel . ' // ' . $this->Translate('Fan level (min-max)') . ' = ' . $fanLevelMIN . '-' . $fanLevelMAX . ' // ' . $this->Translate('Duration') . ' = ' . $duration . ' // ' . $this->Translate('Duration (min-max)') . ' = 5-80', 0, KL_ERROR);
-            return false;
-        }
-
-        // Activate mode
-        $postData = $vID_FanLevel . '=' . $fanlevel . '&' . $vID_Duration . '=' . $duration . '&' . $vID_Mode . '=1';
-        $result = $this->FunctionHelperSETcustom('ruhe.htm', $postData);
-        $this->Timer_Control('GetAfterSet', 1);
-
-        return $result;
     }
 
 
@@ -3828,7 +4448,7 @@ class HELIOS extends IPSModule
 
         if ($result !== NULL) {
             $result = (int)$result;
-            $this->SetBuffer('FanLevelMIN', $result);
+            $this->SetBuffer('FanLevelMIN', (string)$result);
         }
 
         return $result;
@@ -3838,12 +4458,10 @@ class HELIOS extends IPSModule
     public function System_Language_Get()
     {
         $dataAR = $this->Data_Get_Werte('werte4.xml');
-        if (is_array($dataAR) && array_key_exists('LANG', $dataAR)) {
+        if (is_array($dataAR) && array_key_exists('LANG', $dataAR) && is_string($dataAR['LANG'])) {
             $language = $dataAR['LANG'];
             $this->SetBuffer('language', $language);
-            if (IPS_GetKernelVersion() >= 5.1) {
-                $this->WriteAttributeString('language', $language);
-            }
+            $this->WriteAttributeString('language', $language);
             return $language;
         }
 
@@ -3880,7 +4498,7 @@ class HELIOS extends IPSModule
 
             $data = (int)$data;
 
-            if (($data >= 0) && ($data <= 9)) {
+            if (($data >= 0) && ($data <= 10)) {
                 $resultAR = array();
                 for ($i = 0; $i <= 9; $i++) {
                     if ($data === $i + 1) {
@@ -4293,9 +4911,10 @@ class HELIOS extends IPSModule
         $result = $this->FunctionHelperGET('v01106', __FUNCTION__, true);
 
         if ($result !== NULL) {
-            $result = (int)$result / 60;
+            $minutes = (int)$result;
+            $result = $minutes / 60;
 
-            $this->SetValue_IfDifferent('OperatingHoursAfterheater', $result);
+            $this->SetValue_IfDifferent('OperatingHoursAfterheater', intdiv($minutes, 60));
         }
 
         return $result;
@@ -4307,9 +4926,10 @@ class HELIOS extends IPSModule
         $result = $this->FunctionHelperGET('v01104', __FUNCTION__, true);
 
         if ($result !== NULL) {
-            $result = (int)$result / 60;
+            $minutes = (int)$result;
+            $result = $minutes / 60;
 
-            $this->SetValue_IfDifferent('OperatingHoursExtractAirFan', $result);
+            $this->SetValue_IfDifferent('OperatingHoursExtractAirFan', intdiv($minutes, 60));
         }
 
         return $result;
@@ -4330,9 +4950,10 @@ class HELIOS extends IPSModule
         $result = $this->FunctionHelperGET('v01105', __FUNCTION__, true);
 
         if ($result !== NULL) {
-            $result = (int)$result / 60;
+            $minutes = (int)$result;
+            $result = $minutes / 60;
 
-            $this->SetValue_IfDifferent('OperatingHoursPreheater', $result);
+            $this->SetValue_IfDifferent('OperatingHoursPreheater', intdiv($minutes, 60));
         }
 
         return $result;
@@ -4344,9 +4965,10 @@ class HELIOS extends IPSModule
         $result = $this->FunctionHelperGET('v01103', __FUNCTION__, true);
 
         if ($result !== NULL) {
-            $result = (int)$result / 60;
+            $minutes = (int)$result;
+            $result = $minutes / 60;
 
-            $this->SetValue_IfDifferent('OperatingHoursSupplyAirFan', $result);
+            $this->SetValue_IfDifferent('OperatingHoursSupplyAirFan', intdiv($minutes, 60));
         }
 
         return $result;
@@ -4673,79 +5295,105 @@ class HELIOS extends IPSModule
 
     public function Update_Data()
     {
-        $DebugActive = $this->ReadPropertyBoolean('debug');
-
-        $time_start_code = 0;
-        if ($DebugActive === true) {
-            $time_start_code = microtime(true);
+        // Skip the run if another one of this instance is still active (timer, ApplyChanges, scripts)
+        $semaphore = 'HELIOS_' . $this->InstanceID . '_UpdateData';
+        if (IPS_SemaphoreEnter($semaphore, 0) === false) {
+            $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('Another update is still running - this run is skipped'), 0);
+            return false;
         }
 
-        $resultAR = array();
+        $this->updateDataActive = true;
+        $this->connectionFailed = false;
+        $this->loginRejected = false;
 
-        $resultAR['Bypass'] = $this->Bypass_Get();
-        $resultAR['CO2control'] = $this->CO2Control_Get();
-        $resultAR['CO2Sensors'] = $this->CO2Sensors_All_Get();
-        $resultAR['Defrost'] = $this->Defrost_State_Get();
-        $resultAR['FanLevel'] = $this->FanLevel_Get();
-        $resultAR['FanLevelPercent'] = $this->FanLevel_Percent_Get();
-        if ($this->GetBuffer('v00348') === '1') {
-            $resultAR['FanSpeedSupplyAir'] = $this->FanSpeed_SupplyAir_Get();
-        }
-        if ($this->GetBuffer('v00349') === '1') {
-            $resultAR['FanSpeedExtractAir'] = $this->FanSpeed_ExhaustAir_Get();
-        }
-        $resultAR['FilterChangeIntervalMonths'] = $this->Filter_ChangeInterval_Get();
-        $resultAR['FilterRemainingDays'] = $this->Filter_RemainingDays_Get();
-        $heatRecoveryEfficiency = $this->HeatRecoveryEfficiency_Calculate();
-        if ($heatRecoveryEfficiency !== false) {
-            $resultAR['HeatRecoveryEfficiency'] = $heatRecoveryEfficiency;
-        }
-        $resultAR['HumidityControl'] = $this->HumidityControl_Get();
-        $resultAR['HumidityControlInternal'] = $this->HumidityControl_Internal_Get();
-        $resultAR['HumidityControlInternalExhaustAir'] = $this->HumidityControl_Internal_ExhaustAir_Get();
-        $resultAR['HumiditySensors'] = $this->HumiditySensors_All_Get();
-        $resultAR['OperatingModeRemainingMinutes'] = $this->OperatingMode_RemainingMinutes_Get();
-        $resultAR['OperationMode'] = $this->OperatingMode_Get();
-        if ($this->GetBuffer('feature_preheater') === '1') {
-            $resultAR['Preheater']['State'] = $this->Preheater_Status_Get();
-            $resultAR['Preheater']['ActualPower'] = $this->Preheater_ActualPower_Get();
-            $resultAR['Preheater']['HeatOutputDelivered'] = $this->Preheater_HeatOutputDelivered_Get();
-        }
-        if ($this->GetBuffer('feature_afterheater') === '1') {
-            $resultAR['Afterheater']['State'] = $this->Afterheater_Status_Get();
-            $resultAR['Afterheater']['ActualPower'] = $this->Afterheater_ActualPower_Get();
-            $resultAR['Afterheater']['HeatOutputDelivered'] = $this->Afterheater_HeatOutputDelivered_Get();
-        }
-        $resultAR['TemperatureComfort'] = $this->Temperature_Comfort_Get();
-        $resultAR['TemperatureSensors'] = $this->Temperature_Sensors_All_Get();
-        $resultAR['VOCcontrol'] = $this->VOCControl_Get();
-        $resultAR['VOCSensors'] = $this->VOCSensors_All_Get();
-        $resultAR['WeekProgram'] = $this->WeekProgram_Get();
-        $resultAR['System'] = $this->Update_System_Data();
+        try {
+            $DebugActive = $this->ReadPropertyBoolean('debug');
 
-        ksort($resultAR);
+            $time_start_code = 0;
+            if ($DebugActive === true) {
+                $time_start_code = microtime(true);
+            }
 
-        if ($DebugActive === true) {
-            $duration_code = round(microtime(true) - $time_start_code, 2);
-            $this->SendDebug(__FUNCTION__, $this->Translate('DURATION') . ' = ' . $duration_code . ' ' . $this->Translate('seconds'), 0);
-            $this->SendDebug(__FUNCTION__, 'DEBUG // resultAR = ' . $this->DataToString($resultAR), 0);
-        }
+            $resultAR = array();
 
-        $weeklyplanEventID = @$this->GetIDForIdent('WeeklyPlan');
-        if ($weeklyplanEventID > 0) {
-            if (IPS_EventExists($weeklyplanEventID) === true) {
-                if (IPS_GetEvent($weeklyplanEventID)['EventActive'] === true) {
-                    if (is_int($resultAR['WeekProgram']) === true) {
-                        if ($resultAR['WeekProgram'] < 5) {
-                            IPS_SetEventActive($weeklyplanEventID, false);
+            $resultAR['Bypass'] = $this->Bypass_Get();
+            $resultAR['CO2control'] = $this->CO2Control_Get();
+            $resultAR['CO2Sensors'] = $this->CO2Sensors_All_Get();
+            $resultAR['Defrost'] = $this->Defrost_State_Get();
+            $resultAR['FanLevel'] = $this->FanLevel_Get();
+            $resultAR['FanLevelPercent'] = $this->FanLevel_Percent_Get();
+            if ($this->GetBuffer('v00348') === '1') {
+                $resultAR['FanSpeedSupplyAir'] = $this->FanSpeed_SupplyAir_Get();
+            }
+            if ($this->GetBuffer('v00349') === '1') {
+                $resultAR['FanSpeedExtractAir'] = $this->FanSpeed_ExhaustAir_Get();
+            }
+            $resultAR['FilterChangeIntervalMonths'] = $this->Filter_ChangeInterval_Get();
+            $resultAR['FilterRemainingDays'] = $this->Filter_RemainingDays_Get();
+            $heatRecoveryEfficiency = $this->HeatRecoveryEfficiency_Calculate();
+            if ($heatRecoveryEfficiency !== false) {
+                $resultAR['HeatRecoveryEfficiency'] = $heatRecoveryEfficiency;
+            }
+            $resultAR['HumidityControl'] = $this->HumidityControl_Get();
+            $resultAR['HumidityControlInternal'] = $this->HumidityControl_Internal_Get();
+            $resultAR['HumidityControlInternalExhaustAir'] = $this->HumidityControl_Internal_ExhaustAir_Get();
+            $resultAR['HumiditySensors'] = $this->HumiditySensors_All_Get();
+            $resultAR['OperatingModeRemainingMinutes'] = $this->OperatingMode_RemainingMinutes_Get();
+            $resultAR['OperationMode'] = $this->OperatingMode_Get();
+            if ($this->GetBuffer('feature_preheater') === '1') {
+                $resultAR['Preheater']['State'] = $this->Preheater_Status_Get();
+                $resultAR['Preheater']['ActualPower'] = $this->Preheater_ActualPower_Get();
+                $resultAR['Preheater']['HeatOutputDelivered'] = $this->Preheater_HeatOutputDelivered_Get();
+            }
+            if ($this->GetBuffer('feature_afterheater') === '1') {
+                $resultAR['Afterheater']['State'] = $this->Afterheater_Status_Get();
+                $resultAR['Afterheater']['ActualPower'] = $this->Afterheater_ActualPower_Get();
+                $resultAR['Afterheater']['HeatOutputDelivered'] = $this->Afterheater_HeatOutputDelivered_Get();
+            }
+            $resultAR['TemperatureComfort'] = $this->Temperature_Comfort_Get();
+            $resultAR['TemperatureSensors'] = $this->Temperature_Sensors_All_Get();
+            $resultAR['VOCcontrol'] = $this->VOCControl_Get();
+            $resultAR['VOCSensors'] = $this->VOCSensors_All_Get();
+            $resultAR['WeekProgram'] = $this->WeekProgram_Get();
+            $resultAR['System'] = $this->Update_System_Data();
+
+            ksort($resultAR);
+
+            if ($DebugActive === true) {
+                $duration_code = round(microtime(true) - $time_start_code, 2);
+                $this->SendDebug(__FUNCTION__, $this->Translate('DURATION') . ' = ' . $duration_code . ' ' . $this->Translate('seconds'), 0);
+                $this->SendDebug(__FUNCTION__, 'DEBUG // resultAR = ' . $this->DataToString($resultAR), 0);
+            }
+
+            $weeklyplanEventID = @$this->GetIDForIdent('WeeklyPlan');
+            if ($weeklyplanEventID > 0) {
+                if (IPS_EventExists($weeklyplanEventID) === true) {
+                    if (IPS_GetEvent($weeklyplanEventID)['EventActive'] === true) {
+                        if (is_int($resultAR['WeekProgram']) === true) {
+                            if ($resultAR['WeekProgram'] < 5) {
+                                IPS_SetEventActive($weeklyplanEventID, false);
+                            }
                         }
                     }
                 }
             }
+
+
+            return $resultAR;
+        } catch (RuntimeException $e) {
+            if ($this->connectionFailed === true) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('The update was aborted because the device is not reachable'), 0);
+                return false;
+            }
+            if ($this->loginRejected === true) {
+                $this->SendDebug(__FUNCTION__, $this->Translate('INFO') . ' // ' . $this->Translate('The update was aborted because the device rejected the login'), 0);
+                return false;
+            }
+            throw $e;
+        } finally {
+            $this->updateDataActive = false;
+            IPS_SemaphoreLeave($semaphore);
         }
-
-
-        return $resultAR;
     }
 
 
@@ -4761,12 +5409,9 @@ class HELIOS extends IPSModule
         $resultAR = array();
 
         if ($this->ReadPropertyBoolean('show_devicecomponentinformation') === true) {
-            if ($this->GetBuffer('feature_preheater') !== '1') {
-                $resultAR['OperatingHoursPreheater'] = $this->System_OperatingHours_Preheater_Get();
-            }
-            if ($this->GetBuffer('feature_afterheater') !== '1') {
-                $resultAR['OperatingHoursAfterheater'] = $this->System_OperatingHours_Afterheater_Get();
-            }
+            // Both functions check themselves whether the heater is installed and return false otherwise
+            $resultAR['OperatingHoursPreheater'] = $this->System_OperatingHours_Preheater_Get();
+            $resultAR['OperatingHoursAfterheater'] = $this->System_OperatingHours_Afterheater_Get();
             $resultAR['OperatingHoursExtractAirFan'] = $this->System_OperatingHours_ExhaustAirFan_Get();
             $resultAR['OperatingHoursSupplyAirFan'] = $this->System_OperatingHours_SupplyAirFan_Get();
         }
@@ -4830,12 +5475,13 @@ class HELIOS extends IPSModule
     {
         $vID = 'v00040';
 
-        if (($value >= 0) || ($value <= 2)) {
+        if (($value >= 0) && ($value <= 2)) {
             $result = $this->FunctionHelperSET($vID, $value);
             $this->SetValue_IfDifferent('VOCControl', $value);
             return $result;
         }
 
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0037 // ' . $this->Translate('Invalid parameter value') . ' // Value = ' . $value . ' // Value (min-max) = 0-2', 0, KL_ERROR);
         return false;
     }
 
@@ -4858,7 +5504,8 @@ class HELIOS extends IPSModule
         if ($this->GetBuffer($vID1) === '1') {
             $resultAR = array();
 
-            $dataTEXT = @urldecode($this->Map_ID_to_VA_DataAll($vID2));
+            $dataTEXT = $this->Map_ID_to_VA_DataAll($vID2);
+            $dataTEXT = is_string($dataTEXT) ? urldecode($dataTEXT) : '';
             if ($dataTEXT !== false) {
                 $resultAR['Description'] = $dataTEXT;
             }
@@ -4921,7 +5568,7 @@ class HELIOS extends IPSModule
     {
         $vID = 'v00901';
 
-        if (($value >= 0) || ($value <= 5)) {
+        if (($value >= 0) && ($value <= 5)) {
 
             if ($value < 5) {
                 $weeklyplanEventID = @$this->GetIDForIdent('WeeklyPlan');
@@ -4939,6 +5586,7 @@ class HELIOS extends IPSModule
             return $result;
         }
 
+        $this->SendDebug(__FUNCTION__, $this->Translate('ERROR') . ' // 0x0037 // ' . $this->Translate('Invalid parameter value') . ' // Value = ' . $value . ' // Value (min-max) = 0-5', 0, KL_ERROR);
         return false;
     }
 }

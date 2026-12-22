@@ -4,9 +4,9 @@
 	"name": "Helios",
 	"url": "https://www.heliosventilatoren.de",
 	"compatibility": {
-		"version": "4.3"
+		"version": "9.1"
 	},
-	"version": "1.0",
-	"build": 100,
-	"date": 1558987200
+	"version": "2.0",
+	"build": 0,
+	"date": 1797944826
 }
