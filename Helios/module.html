@@ -34,6 +34,7 @@
         }
 
         .helios-status {
+            margin-left: auto;
             display: flex;
             align-items: center;
             gap: 6px;
@@ -98,6 +99,7 @@
             return;
         }
         document.getElementById('heliosName').textContent = String(state.name ?? '');
+        document.getElementById('heliosName').hidden = (state.showName !== true);
         document.getElementById('heliosStatusText').textContent = String(state.statusText ?? '');
         document.getElementById('heliosFanCaption').textContent = String(state.fanLevelCaption ?? '');
         document.getElementById('heliosFanLevel').textContent = String(state.fanLevel ?? '-');

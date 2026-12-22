@@ -108,6 +108,7 @@ trait HeliosHelperTile
         $statusCode = IPS_GetInstance($this->InstanceID)['InstanceStatus'];
 
         $stateAR = array();
+        $stateAR['showName'] = $this->ReadPropertyBoolean('tile_show_name');
         $stateAR['name'] = IPS_GetName($this->InstanceID);
         $stateAR['statusOK'] = ($statusCode === 102);
         $stateAR['statusText'] = $this->Tile_StatusText_Get($statusCode);

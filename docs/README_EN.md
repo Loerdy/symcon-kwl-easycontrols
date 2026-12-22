@@ -100,6 +100,7 @@ No Internet connection to the Helios Cloud Portal (www.easycontrols.net) is requ
 
 ##### 5.5 Own tile in the tile visualization:<br>
 - With the option "Show own tile in the tile visualization" the instance provides its own tile. Which presentation is used is selected in the settings of the tile. Without the option the previous presentation remains unchanged (default).
+- With "Show the instance name in the own tile" the name of the instance is additionally shown in the tile (default off, as the tile visualization already shows a title that can be hidden in the tile settings).
 - The tile shows the status of the instance and the current fan level. The values come from the variables of the instance; the tile does not query the device additionally.
 
 

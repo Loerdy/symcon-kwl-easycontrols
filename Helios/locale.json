@@ -9,6 +9,7 @@
             "Show variables with device settings": "Variablen mit Geräteeinstellungen anzeigen",
             "Show image of device": "Bild des Gerätes anzeigen",
             "Show own tile in the tile visualization": "Eigene Kachel in der Kachel-Visualisierung anzeigen",
+            "Show the instance name in the own tile": "Namen der Instanz in der eigenen Kachel anzeigen",
             "OK": "OK",
             "Instance is inactive": "Instanz ist inaktiv",
             "Status": "Status",

@@ -8,7 +8,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 
 ### Hinzugefügt
 
-- Neue Option „Eigene Kachel in der Kachel-Visualisierung anzeigen“ (Standard aus): Die Instanz stellt eine eigene Kachel mit Status und aktueller Lüfterstufe bereit, auch im Vollbild. Die Werte stammen aus den vorhandenen Variablen; es gibt keine zusätzlichen Abfragen an die Anlage.
+- Neue Option „Eigene Kachel in der Kachel-Visualisierung anzeigen“ (Standard aus): Die Instanz stellt eine eigene Kachel mit Status und aktueller Lüfterstufe bereit, auch im Vollbild. Der Name der Instanz kann zusätzlich in der Kachel angezeigt werden (Option „Namen der Instanz in der eigenen Kachel anzeigen“, Standard aus). Die Werte stammen aus den vorhandenen Variablen; es gibt keine zusätzlichen Abfragen an die Anlage.
 
 ## [2.0.0] - 2026-12-22
 
