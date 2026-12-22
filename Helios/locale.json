@@ -15,6 +15,7 @@
             "Remaining time": "Restzeit",
             "Temperatures": "Temperaturen",
             "Components": "Komponenten",
+            "The weekly plan in IP-Symcon is active. Selecting a week program 0-4 deactivates it.": "Der Wochenplan in IP-Symcon ist aktiv. Die Wahl eines Wochenprogramms 0–4 schaltet ihn ab.",
             "Temperatures of the last 24 hours (hourly average)": "Temperaturen der letzten 24 Stunden (Stundenmittel)",
             "For the history enable the logging of \"Sensors (CO2, humidity, temperature, VOC)\" in the instance.": "Für den Verlauf in der Instanz das Logging für „Fühler (CO2, Feuchte, Temperatur, VOC)“ aktivieren.",
             "The values could not be read from the archive": "Die Werte konnten nicht aus dem Archiv gelesen werden",

@@ -6,6 +6,14 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 
 ## [Unreleased]
 
+### Hinzugefügt
+
+- Eigene Kachel: Auswahl des Wochenprogramms der Anlage im Vollbild und in großen Kacheln (Namen wie im Formular, „Aus“); ist der Wochenplan in IP-Symcon aktiv, weist die Kachel darauf hin, dass die Wahl eines Wochenprogramms 0–4 ihn abschaltet.
+
+### Geändert
+
+- Eigene Kachel: Der Temperaturverlauf füllt im Vollbild die rechte Spalte bis zur Fußzeile; die dreispaltige Ansicht beginnt erst ab etwa 1500 Pixeln Breite.
+
 ## [2.1.0-beta.1] - 2026-12-22
 
 ### Hinzugefügt

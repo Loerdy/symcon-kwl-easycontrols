@@ -147,6 +147,22 @@ trait HeliosHelperTile
         $stateAR['remainingTimeCaption'] = $this->Translate('Remaining time');
         $stateAR['remainingTime'] = $this->Tile_VariableFormatted_Get('OperatingModeRemainingTime');
 
+        // Week program of the device (0-4, 5 = off) with the names of the profile, which include the own names of the
+        // configuration; selecting a program 0-4 deactivates the weekly plan of the instance (see WeekProgram_Set)
+        $stateAR['weekProgramCaption'] = $this->Translate('Week program');
+        $stateAR['weekProgram'] = $this->Tile_VariableInteger_Get('WeekProgram');
+        $weekProgramsAR = array();
+        if (IPS_VariableProfileExists('HELIOS.WeekProgram') === true) {
+            foreach (IPS_GetVariableProfile('HELIOS.WeekProgram')['Associations'] as $association) {
+                $weekProgramsAR[] = array('value' => (int)$association['Value'], 'caption' => (string)$association['Name']);
+            }
+        }
+        $stateAR['weekPrograms'] = $weekProgramsAR;
+        $weeklyPlanID = @$this->GetIDForIdent('WeeklyPlan');
+        $stateAR['weeklyPlanActive'] = (is_int($weeklyPlanID) && ($weeklyPlanID > 0) && (IPS_EventExists($weeklyPlanID) === true)
+            && (IPS_GetEvent($weeklyPlanID)['EventActive'] === true));
+        $stateAR['weeklyPlanHint'] = $this->Translate('The weekly plan in IP-Symcon is active. Selecting a week program 0-4 deactivates it.');
+
         // Presets of party and whisper mode (existing preset variables); the limits are the same as checked
         // by OperatingMode_Party_SetWithPresets/OperatingMode_Whisper_SetWithPresets
         $stateAR['durationCaption'] = $this->Translate('Duration');

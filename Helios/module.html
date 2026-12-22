@@ -94,6 +94,10 @@
             opacity: 1;
         }
 
+        .helios-week-hint {
+            max-width: 22em;
+        }
+
         .helios-mode-special {
             align-self: center;
             font-weight: 700;
@@ -368,9 +372,13 @@
                 gap: 16px 48px;
             }
 
+            /* Short programs and week program side by side, like fan level and operating mode */
             .helios-programs {
                 grid-area: programs;
                 display: flex;
+                flex-wrap: wrap;
+                align-items: flex-start;
+                gap: 16px 48px;
             }
 
             .helios-presets {
@@ -418,7 +426,7 @@
 
         /* Full screen view: three columns, in the middle the controls with all preset fields of a row side by side,
            on the right the messages (below the icons of the tile visualization) */
-        @container tile (min-width: 1400px) and (min-height: 560px) {
+        @container tile (min-width: 1500px) and (min-height: 560px) {
             .helios-tile {
                 grid-template-columns: auto minmax(0, 1.6fr) minmax(0, 1fr);
                 grid-template-rows: auto auto auto 1fr auto;
@@ -438,8 +446,15 @@
                 padding-top: 32px;
             }
 
+            /* The history fills the right column down to the footer */
             .helios-chart {
-                align-self: start;
+                align-self: stretch;
+            }
+
+            .helios-chart-plot {
+                flex: 1;
+                height: auto;
+                min-height: 200px;
             }
         }
     </style>
@@ -467,9 +482,16 @@
         </div>
     </div>
 
-    <div class="helios-programs helios-control" id="heliosPrograms">
-        <div><span class="helios-caption" id="heliosProgramsCaption"></span> <span id="heliosRemainingTime"></span></div>
-        <div class="helios-buttons" id="heliosProgramButtons"></div>
+    <div class="helios-programs" id="heliosPrograms">
+        <div class="helios-control">
+            <div><span class="helios-caption" id="heliosProgramsCaption"></span> <span id="heliosRemainingTime"></span></div>
+            <div class="helios-buttons" id="heliosProgramButtons"></div>
+        </div>
+        <div class="helios-control" id="heliosWeek">
+            <div class="helios-caption" id="heliosWeekCaption"></div>
+            <div id="heliosWeekField"></div>
+            <div class="helios-caption helios-week-hint" id="heliosWeekHint"></div>
+        </div>
     </div>
 
     <div class="helios-presets" id="heliosPresets"></div>
@@ -788,6 +810,30 @@
         heliosShow('heliosPresets', (presets.length > 0) || (vacation !== null));
     }
 
+    // Week program of the device; the options are the associations of the profile HELIOS.WeekProgram (own names, "Off")
+    function heliosRenderWeekProgram(state) {
+        const options = Array.isArray(state.weekPrograms) ? state.weekPrograms : [];
+        const exists = heliosExists(state.weekProgram) && (options.length > 0);
+        heliosShow('heliosWeek', exists);
+        if (!exists) {
+            return;
+        }
+        heliosText('heliosWeekCaption', state.weekProgramCaption);
+        const field = document.getElementById('heliosWeekField');
+        const key = JSON.stringify(options);
+        if (field.dataset.options !== key) {
+            field.textContent = '';
+            field.appendChild(heliosSelect('WeekProgram', options, function (value) {
+                requestAction('WeekProgram', Number(value));
+            }));
+            field.dataset.options = key;
+        }
+        heliosSetField(field, 'WeekProgram', state.weekProgram);
+        // Selecting a week program of the device deactivates an active weekly plan in IP-Symcon
+        heliosText('heliosWeekHint', state.weeklyPlanActive === true ? state.weeklyPlanHint : '');
+        heliosShow('heliosWeekHint', state.weeklyPlanActive === true);
+    }
+
     // Lists of the left column in the full screen view (caption and value per row); empty lists are hidden
     function heliosRenderList(id, caption, entries) {
         heliosText(id + 'Caption', caption);
@@ -1089,6 +1135,7 @@
         heliosText('heliosRemainingTime', remaining ? '· ' + String(state.remainingTimeCaption ?? '') + ' ' + String(state.remainingTime) : '');
         heliosShow('heliosRemainingTime', remaining);
         heliosShow('heliosPrograms', heliosExists(state.operatingModeValue));
+        heliosRenderWeekProgram(state);
         heliosRenderPresets(state);
         heliosRenderService(state);
         heliosRenderChart(state.chart);
